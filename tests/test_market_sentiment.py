@@ -1,0 +1,154 @@
+"""Istoricul CNN Fear & Greed: sursele, combinarea lor, graficul si pagina ?page=fear_greed."""
+from datetime import date, datetime, timedelta
+
+import pytest
+import requests
+
+import market_sentiment as ms
+
+
+class _Resp:
+    def __init__(self, payload=None, text="", status=200):
+        self._payload, self.text, self.status_code = payload, text, status
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise requests.HTTPError(str(self.status_code))
+
+    def json(self):
+        if isinstance(self._payload, Exception):
+            raise self._payload
+        return self._payload
+
+
+def _ms(dt):
+    return datetime(*dt).timestamp() * 1000
+
+
+def test_archive_rows_skips_bad_lines(monkeypatch):
+    csv_text = ("Date,Fear Greed,Rating\n2021-02-01,43.4,fear\n2021-02-02,abc,fear\n"
+                "2021-02-03,150,greed\n2021-02-04,80,extreme greed\n2021-02-05,50,unknown\n")
+    monkeypatch.setattr(ms.requests, "get", lambda *a, **k: _Resp(text=csv_text))
+    assert ms._archive_rows() == [(date(2021, 2, 1), 43.4, "fear"), (date(2021, 2, 4), 80.0, "extreme greed")]
+
+
+def test_archive_rows_network_error_is_empty(monkeypatch):
+    def boom(*a, **k):
+        raise requests.ConnectionError("down")
+    monkeypatch.setattr(ms.requests, "get", boom)
+    assert ms._archive_rows() == []
+
+
+def test_cnn_history_falls_back_to_later_start(monkeypatch):
+    calls = []
+    good = {"fear_and_greed_historical": {"data": [
+        {"x": _ms((2021, 1, 4, 23)), "y": 55.5, "rating": "Greed"},
+        {"x": _ms((2021, 1, 5, 23)), "y": 101, "rating": "greed"},       # in afara 0-100: ignorat
+        {"x": _ms((2021, 1, 6, 23)), "y": 20, "rating": "extreme fear"},
+    ]}}
+
+    def get(url, **kw):
+        calls.append(url)
+        if url.endswith("2020-09-01"):
+            return _Resp(payload=ValueError("not json"))   # CNN raspunde cu HTML la date prea vechi
+        return _Resp(payload=good)
+    monkeypatch.setattr(ms.requests, "get", get)
+    out = ms._cnn_history()
+    assert calls[0].endswith("/2020-09-01") and calls[1].endswith("/2021-01-01") and len(calls) == 2
+    assert [(p[1], p[2]) for p in out] == [(55.5, "greed"), (20.0, "extreme fear")]
+    assert all(p[0].tzinfo is None for p in out)
+
+
+def test_cnn_history_all_failing_is_empty(monkeypatch):
+    monkeypatch.setattr(ms.requests, "get", lambda *a, **k: _Resp(status=500))
+    assert ms._cnn_history() == []
+
+
+def test_merge_history_one_point_per_day_cnn_wins():
+    archive = [(date(2021, 2, 2), 40.0, "fear"), (date(2021, 2, 1), 30.0, "fear")]
+    cnn = [(datetime(2021, 2, 2, 22, 0), 41.0, "fear"), (datetime(2021, 2, 3, 22, 0), 60.0, "greed")]
+    out = ms.merge_history(archive, cnn)
+    assert [(p[0].date(), p[1]) for p in out] == [(date(2021, 2, 1), 30.0), (date(2021, 2, 2), 41.0),
+                                                  (date(2021, 2, 3), 60.0)]
+
+
+@pytest.mark.parametrize("choice,expected", [
+    ("YTD", datetime(2026, 1, 1)), ("1M", datetime(2026, 11, 3, 12)), ("1Y", datetime(2025, 12, 3, 12)),
+    ("Max", None),
+])
+def test_range_start(choice, expected):
+    assert ms.range_start(choice, datetime(2026, 12, 3, 12)) == expected
+
+
+def _points(days=900, end=datetime(2026, 12, 3, 12)):
+    return [(end - timedelta(days=days - i), float(i % 100), "neutral") for i in range(days + 1)]
+
+
+def test_history_figure_has_zones_crosshair_and_period_window():
+    now = datetime(2026, 12, 3, 12)
+    pts = _points()
+    fig = ms.history_figure(pts, "1Y", now, pan=False)
+    assert fig.layout.hovermode == "x unified"
+    assert list(fig.layout.yaxis.range) == [0, 100]
+    assert len(fig.layout.shapes) == 5                      # cele 5 zone, de la frica extrema la lacomie extrema
+    x0, x1 = fig.layout.xaxis.range
+    assert x1 == now and abs((now - x0) - timedelta(days=365)) < timedelta(seconds=1)
+    assert min(fig.data[0].x) >= x0                          # fara tragere: doar perioada aleasa
+
+
+def test_history_figure_pan_keeps_older_points_but_opens_on_period():
+    now = datetime(2026, 12, 3, 12)
+    pts = _points()
+    fig = ms.history_figure(pts, "3M", now, pan=True)
+    assert len(fig.data[0].x) == len(pts)                    # se poate trage spre trecut
+    assert fig.layout.xaxis.range[0] > pts[0][0]
+
+
+def test_history_figure_max_starts_at_first_point():
+    now = datetime(2026, 12, 3, 12)
+    pts = _points(days=40)
+    fig = ms.history_figure(pts, "Max", now)
+    assert fig.layout.xaxis.range[0] == pts[0][0]
+
+
+def _page_app():
+    from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+    import market_sentiment as m
+    m.load_fear_and_greed = lambda: (32.0, "fear", _dt(2026, 12, 2, 23, 0, tzinfo=_tz.utc))
+    end = _dt(2026, 12, 2, 23, 0)
+    m.load_history = lambda: [(end - _td(days=400 - i), float(20 + i % 60), "fear") for i in range(401)]
+    m.render_history_page()
+
+
+def test_history_page_renders_chart_and_period_picker():
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_function(_page_app).run(timeout=30)
+    assert not at.exception
+    assert at.radio[0].value == "1Y" and "Max" in at.radio[0].options
+    at.radio[0].set_value("Max").run(timeout=30)
+    assert not at.exception and at.radio[0].value == "Max"
+    assert any(c.value.startswith("401 ") for c in at.caption)  # pe Max: toate cele 401 valori
+
+
+SHOWN_HTML = []
+
+
+def _gauge_app():
+    from datetime import datetime as _dt, timezone as _tz
+    import market_sentiment as m
+    m.load_fear_and_greed = lambda: (32.0, "fear", _dt(2026, 12, 2, 23, 0, tzinfo=_tz.utc))
+    m.render_fear_and_greed()
+    m.render_fear_and_greed(link=False)
+
+
+def test_gauge_links_to_history_page_only_on_main_page(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    SHOWN_HTML.clear()
+    # monkeypatch pune st.html la loc dupa test (alte teste il folosesc cu argumente in plus)
+    monkeypatch.setattr(ms.st, "html", lambda body, **kw: SHOWN_HTML.append(body))
+    at = AppTest.from_function(_gauge_app).run(timeout=30)
+    assert not at.exception
+    with_link, without = SHOWN_HTML
+    assert 'href="?page=fear_greed" target="_self"' in with_link
+    assert "?page=fear_greed" not in without
+    assert 'href="https://www.cnn.com/markets/fear-and-greed"' in with_link   # linkul CNN ramane separat

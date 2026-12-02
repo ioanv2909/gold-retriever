@@ -1,6 +1,6 @@
 """CNN's US stock market sentiment indicator."""
 import csv
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from io import StringIO
 
 import requests
@@ -37,23 +37,76 @@ def _load_live():
     return None
 
 
+def _archive_rows(timeout=3):
+    """[(date, score, rating)] valide din arhiva CSV, in ordinea fisierului; [] la eroare."""
+    try:
+        response = requests.get(_ARCHIVE, timeout=timeout)
+        response.raise_for_status()
+        out = []
+        for row in csv.DictReader(StringIO(response.text)):
+            try:
+                day = date.fromisoformat(row["Date"])
+                score = float(row["Fear Greed"])
+                rating = row["Rating"].strip().lower()
+            except (AttributeError, KeyError, TypeError, ValueError):
+                continue
+            if 0 <= score <= 100 and rating in _RATINGS:
+                out.append((day, score, rating))
+        return out
+    except (requests.RequestException, csv.Error):
+        return []
+
+
 @st.cache_data(ttl=900, show_spinner=False)
 def _load_archive():
-    try:
-        response = requests.get(_ARCHIVE, timeout=3)
-        response.raise_for_status()
-        rows = csv.DictReader(StringIO(response.text))
-        latest = max(rows, key=lambda row: row["Date"], default=None)
-        if latest is None:
-            return None
-        updated = date.fromisoformat(latest["Date"])
-        score = float(latest["Fear Greed"])
-        rating = latest["Rating"].strip().lower()
-        if 0 <= score <= 100 and rating in _RATINGS:
-            return score, rating, updated
-    except (requests.RequestException, csv.Error, AttributeError, KeyError, TypeError, ValueError):
-        pass
-    return None
+    rows = _archive_rows()
+    if not rows:
+        return None
+    day, score, rating = max(rows, key=lambda row: row[0])
+    return score, rating, day
+
+
+# Istoricul CNN incepe in 2020; ce data de start accepta variaza, asa ca se incearca pe rand.
+_HISTORY_STARTS = ("2020-09-01", "2021-01-01", "")
+
+
+def _cnn_history():
+    """[(datetime local fara fus, score, rating)] din graficul CNN (zilnic + valoarea de acum); [] la eroare."""
+    for start in _HISTORY_STARTS:
+        url = f"{_LIVE}/{start}" if start else _LIVE
+        try:
+            response = requests.get(url, headers=_CNN_HEADERS, timeout=10)
+            response.raise_for_status()
+            data = response.json()["fear_and_greed_historical"]["data"]
+        except (requests.RequestException, KeyError, TypeError, ValueError):
+            continue
+        out = []
+        for point in data:
+            try:
+                when = datetime.fromtimestamp(float(point["x"]) / 1000, tz=timezone.utc).astimezone().replace(tzinfo=None)
+                score = float(point["y"])
+                rating = str(point.get("rating", "")).strip().lower()
+            except (KeyError, TypeError, ValueError, OverflowError, OSError):
+                continue
+            if 0 <= score <= 100 and rating in _RATINGS:
+                out.append((when, score, rating))
+        if out:
+            return out
+    return []
+
+
+def merge_history(archive_rows, cnn_rows):
+    """Un punct pe zi, cel mai vechi primul: arhiva completeaza zilele, CNN are prioritate in aceeasi zi."""
+    by_day = {day: (datetime(day.year, day.month, day.day), score, rating) for day, score, rating in archive_rows}
+    for when, score, rating in cnn_rows:
+        by_day[when.date()] = (when, score, rating)
+    return [by_day[d] for d in sorted(by_day)]
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def load_history():
+    """Toate valorile disponibile ale indicelui (din septembrie 2020), una pe zi, cea mai veche prima."""
+    return merge_history(_archive_rows(timeout=10), _cnn_history())
 
 
 @st.cache_data(ttl=_REFRESH_SECONDS, show_spinner=False)
@@ -61,8 +114,12 @@ def load_fear_and_greed():
     return _load_live() or _load_archive()
 
 
+HISTORY_PAGE = "fear_greed"  # ?page=fear_greed: graficul cu tot istoricul
+
+
 @st.fragment(run_every=_REFRESH_SECONDS)
-def render_fear_and_greed():
+def render_fear_and_greed(link=True):
+    """Termometrul; link=True: un clic pe el deschide pagina cu istoricul."""
     reading = load_fear_and_greed()
     source = f"[CNN Fear & Greed Index]({_SOURCE})"
     if reading is None:
@@ -75,6 +132,14 @@ def render_fear_and_greed():
         reading_date = t("fear_greed.updated", date=updated.astimezone().strftime("%d.%m.%Y %H:%M %Z"))
     else:
         reading_date = t("fear_greed.archive", date=updated.strftime("%d.%m.%Y"))
+    if link:
+        open_tag = (f'<a class="gr-fear-greed-open" href="?page={HISTORY_PAGE}" target="_self" '
+                    f'title="{t("fear_greed.open_history")}">')
+        close_tag = "</a>"
+        footer_right = f"{reading_date} · {t('fear_greed.history_link')}"
+    else:
+        open_tag = close_tag = ""
+        footer_right = reading_date
     st.html(f"""
         <style>
           .gr-fear-greed {{
@@ -115,17 +180,98 @@ def render_fear_and_greed():
             transform: translate(-50%, -50%);
           }}
           .gr-fear-greed-footer {{ font-size: .8rem; }}
+          a.gr-fear-greed-open {{ display: block; color: inherit; text-decoration: none; border-radius: .5rem; }}
+          a.gr-fear-greed-open:hover .gr-fear-greed-footer span:last-child {{ text-decoration: underline; }}
+          a.gr-fear-greed-open:focus-visible {{ outline: 2px solid currentColor; outline-offset: 2px; }}
         </style>
         <div class="gr-fear-greed">
           <div class="gr-fear-greed-header">
             <a href="{_SOURCE}" target="_blank" rel="noopener noreferrer">CNN Fear &amp; Greed Index</a>
             <span class="gr-fear-greed-score">{score:.0f}<small> / 100</small></span>
           </div>
+          {open_tag}
           <div class="gr-fear-greed-track" aria-hidden="true">
             <span class="gr-fear-greed-marker" style="left: {score:.2f}%"></span>
           </div>
           <div class="gr-fear-greed-footer">
-            <strong>{sentiment}</strong><span>{reading_date}</span>
+            <strong>{sentiment}</strong><span>{footer_right}</span>
           </div>
+          {close_tag}
         </div>
     """)
+
+
+_ZONES = ((0, 25, "#db555c", "extreme fear"), (25, 45, "#e88b55", "fear"), (45, 55, "#e3bd58", "neutral"),
+          (55, 75, "#8cb978", "greed"), (75, 100, "#3c9b74", "extreme greed"))
+HISTORY_RANGES = ("1M", "3M", "6M", "YTD", "1Y", "3Y", "5Y", "Max")
+HISTORY_RANGES_COMPACT = ("1M", "3M", "YTD", "1Y", "Max")
+_RANGE_DAYS = {"1M": 30, "3M": 91, "6M": 182, "1Y": 365, "3Y": 3 * 365, "5Y": 5 * 365}
+
+
+def range_start(choice, now):
+    """Inceputul perioadei alese (None = tot istoricul)."""
+    if choice == "YTD":
+        return datetime(now.year, 1, 1)
+    if choice in _RANGE_DAYS:
+        import pandas as pd
+        return (pd.Timestamp(now) - pd.Timedelta(days=_RANGE_DAYS[choice])).to_pydatetime()
+    return None
+
+
+def history_figure(points, choice, now, pan=False):
+    """Graficul Plotly al istoricului: linia indicelui peste benzile zonelor, axa Y 0-100, bara verticala la hover.
+    pan: graficul primeste si datele dinainte de perioada aleasa (se poate trage in timp), dar se deschide pe ea."""
+    import plotly.graph_objects as go
+    xs = [p[0] for p in points]
+    start = range_start(choice, now)
+    first = xs[0] if xs else now
+    x0 = max(start, first) if start is not None else first
+    if start is not None and not pan:
+        sel = [p for p in points if p[0] >= start]
+        points = sel if len(sel) >= 2 else points[-2:]
+    fig = go.Figure()
+    for lo, hi, color, _r in _ZONES:
+        fig.add_hrect(y0=lo, y1=hi, fillcolor=color, opacity=0.13, line_width=0, layer="below")
+    fig.add_trace(go.Scatter(
+        x=[p[0] for p in points], y=[p[1] for p in points], mode="lines", name="Fear & Greed",
+        line=dict(color="#4a6fa5", width=2),
+        customdata=[t(f"fear_greed.{p[2]}") for p in points],
+        hovertemplate="%{y:.0f} / 100 · %{customdata}<extra></extra>",
+    ))
+    fig.update_layout(height=380, margin=dict(l=10, r=10, t=20, b=10), showlegend=False,
+                      paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", hovermode="x unified")
+    fig.update_yaxes(range=[0, 100], tickvals=[0, 25, 45, 55, 75, 100])
+    fig.update_xaxes(range=[x0, now])
+    return fig
+
+
+def render_history_page():
+    """Pagina ?page=fear_greed: termometrul de acum si graficul cu toate valorile, cu alegerea perioadei."""
+    import mobile
+    if st.button(t("dv.back"), key="fg_back"):
+        st.query_params.pop("page", None)
+        st.rerun()
+    st.subheader(t("fear_greed.history_title"))
+    render_fear_and_greed(link=False)
+    with st.spinner(t("fear_greed.history_loading")):
+        points = load_history()
+    if len(points) < 2:
+        st.caption(t("fear_greed.unavailable"))
+        return
+    ranges = HISTORY_RANGES_COMPACT if mobile.compact() else HISTORY_RANGES
+    if st.session_state.get("fg_range") not in ranges:
+        st.session_state["fg_range"] = "1Y"
+    choice = mobile.period_picker(t("fear_greed.period"), list(ranges), key="fg_range", label_visibility="collapsed")
+    now = datetime.now()
+    pan = not mobile.compact()
+    fig = history_figure(points, choice, now, pan=pan)
+    mobile.plotly_chart(fig, pan=pan, width="stretch", key="fear_greed_history_chart")
+    start = range_start(choice, now)
+    shown = [p for p in points if start is None or p[0] >= start] or points
+    low = min(shown, key=lambda p: p[1])
+    high = max(shown, key=lambda p: p[1])
+    st.caption(t("fear_greed.history_stats", n=len(shown), a=f"{shown[0][0]:%d.%m.%Y}", b=f"{shown[-1][0]:%d.%m.%Y}",
+                 low=f"{low[1]:.0f}", low_d=f"{low[0]:%d.%m.%Y}", high=f"{high[1]:.0f}", high_d=f"{high[0]:%d.%m.%Y}"))
+    if pan:
+        st.caption(t("chart.pan_help"))
+    st.caption(t("fear_greed.history_source", first=f"{points[0][0]:%d.%m.%Y}"))

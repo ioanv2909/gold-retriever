@@ -135,9 +135,11 @@ def _top_section():
     """Sectiunile principale: Rezumat (?page=summary), Investitii (fara parametru, pagina de start) si
     Pensie (?page=pension)."""
     page = st.query_params.get("page")
-    current = page if page in ("summary", "pension") else "portfolio"
+    # ?page=fear_greed (istoricul Fear & Greed, deschis din termometru) nu are buton propriu: nimic selectat
+    current = page if page in ("summary", "pension", "fear_greed") else "portfolio"
     choice = st.segmented_control(
-        t("nav.section"), TOP_SECTIONS, default=current, key=f"top_section_{current}",
+        t("nav.section"), TOP_SECTIONS, default=current if current in TOP_SECTIONS else None,
+        key=f"top_section_{current}",
         format_func=lambda k: t(_SECTION_LABELS[k]), label_visibility="collapsed")
     if choice and choice != current:
         st.query_params.pop("tab", None)
@@ -382,6 +384,10 @@ def render_main_view(me, api_key_id, api_secret):
     if section == "pension":
         from pension_ui import render_pension_tab
         render_pension_tab()
+        return
+    if section == "fear_greed":
+        from market_sentiment import render_history_page
+        render_history_page()
         return
     if section == "summary":
         from summary_ui import render_summary

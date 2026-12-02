@@ -1,3 +1,7 @@
+## 0.4.90 — 2026-12-03
+
+- Fear & Greed: a click on the gauge on the home page opens a new page with every index value since September 2020 (one per day from CNN, plus the current value), with the same period buttons, crosshair, drag and zoom as the portfolio chart, colored zone bands and the low/high of the chosen period.
+
 ## 0.4.89 — 2026-11-27
 
 - Loss-to-profit alert: show the current market value of the position instead of the keep-or-sell advice.
