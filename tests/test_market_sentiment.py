@@ -192,6 +192,7 @@ def test_events_are_consistent():
         prev_end = ev["end"]
         assert ev["RO"].strip() and ev["EN"].strip() and ev["src"].startswith("https://")
         assert ev["kinds"] and all(k in me.KINDS for k in ev["kinds"])
+        assert ev["src2"] is None or ev["src2"].startswith("https://")
 
 
 def test_event_for_known_dates():
@@ -251,3 +252,10 @@ def test_history_figure_shows_reason_in_hover_on_each_day():
     assert len(shapes) == 1
     tr = [d for d in fig.data if d.name == ms.t("fear_greed.reason")]
     assert len(tr) == 1 and len(tr[0].x) == 9 and set(tr[0].customdata) == {"<b>Trade</b><br>Tariffs"}
+
+
+def test_every_big_drop_in_the_2020_2026_sample_has_a_checked_reason():
+    """Scaderile mari cunoscute pana la 3 decembrie 2026 au toate motiv verificat (fara titluri automate)."""
+    peaks_and_troughs = [("2026-05-18", "2026-06-10"), ("2026-08-25", "2026-09-16"), ("2025-04-01", "2025-04-08")]
+    for a, b in peaks_and_troughs:
+        assert me.event_for(date.fromisoformat(a)) and me.event_for(date.fromisoformat(b))

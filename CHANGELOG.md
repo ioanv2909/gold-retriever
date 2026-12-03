@@ -1,3 +1,7 @@
+## 0.4.93 — 2026-12-03
+
+- Fear & Greed history: checked reasons for the May–June 2026 drop (hot inflation and jobs data, Fed hike bets, chip sell-off, US–Iran tensions) and the August–September 2026 drop (Iran war escalation with oil above $100, AI leaders calling for a slowdown); a reason can now cite a second source.
+
 ## 0.4.92 — 2026-12-03
 
 - Fear & Greed history: major drops are shaded gray, and the chart popup explains each one (geopolitical, economic, rates, pandemic...). 26 drops since 2020 have a reason checked against the press, with a source link in the new "Major drops and their reasons" list; newer drops found automatically show Google News headlines from those days until a checked reason is added (`market_events.py`).

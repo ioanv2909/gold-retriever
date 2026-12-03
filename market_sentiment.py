@@ -308,7 +308,8 @@ def drop_reasons(points, lang, headlines=None):
     out = []
     for ev in me.EVENTS:
         out.append({"start": ev["start"], "end": ev["end"], "hover": me.hover_text(ev, lang), "text": ev[lang],
-                    "src": ev["src"], "kinds": me.kinds_label(ev, lang), "auto": False, "headlines": []})
+                    "src": ev["src"], "src2": ev.get("src2"), "kinds": me.kinds_label(ev, lang), "auto": False,
+                    "headlines": []})
     for peak_dt, _peak, low_dt, _low in me.detect_drops(points):
         if me.event_for(low_dt) or me.event_for(peak_dt):
             continue
@@ -362,7 +363,10 @@ def render_history_page():
                     links = " · ".join(f"[{title.replace('[', '(').replace(']', ')')}]({link})" for title, link in r["headlines"]) or t("fear_greed.no_news")
                     st.markdown(f"{when} · _{t('fear_greed.auto_news')}_ {links}")
                 else:
-                    st.markdown(f"{when} · _{r['kinds']}_  \n{r['text']} [{t('fear_greed.source')}]({r['src']})")
+                    src = f"[{t('fear_greed.source')}]({r['src']})"
+                    if r.get("src2"):
+                        src += f" · [{t('fear_greed.source')} 2]({r['src2']})"
+                    st.markdown(f"{when} · _{r['kinds']}_  \n{r['text']} {src}")
     shown = [p for p in points if start is None or p[0] >= start] or points
     low = min(shown, key=lambda p: p[1])
     high = max(shown, key=lambda p: p[1])

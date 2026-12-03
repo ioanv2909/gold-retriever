@@ -23,9 +23,9 @@ KINDS = {
 }
 
 
-def _e(start, end, kinds, ro, en, src):
+def _e(start, end, kinds, ro, en, src, src2=None):
     return {"start": date.fromisoformat(start), "end": date.fromisoformat(end), "kinds": kinds,
-            "RO": ro, "EN": en, "src": src}
+            "RO": ro, "EN": en, "src": src, "src2": src2}
 
 
 EVENTS = [
@@ -179,6 +179,23 @@ EVENTS = [
        "The US–Iran conflict: expensive oil and threats to shipping through the Strait of Hormuz, rising yields on "
        "inflation fears; the worst month for global stocks in years.",
        "https://www.janushenderson.com/en-gb/institutional/article/market-moves-themes-that-mattered-march-2026/"),
+    _e("2026-05-14", "2026-06-12", ["econ", "fed", "geo", "tech"],
+       "Inflația din aprilie peste așteptări (energia scumpă din războiul cu Iranul) și randamente în creștere; pe "
+       "5 iunie, raportul locurilor de muncă din mai, mult peste așteptări, alimentează pariurile pe o creștere a "
+       "dobânzii Fed, iar acțiunile de cipuri și AI (Nvidia) conduc scăderea, pe fondul tensiunilor SUA–Iran.",
+       "April inflation above expectations (expensive energy from the Iran war) and rising yields; on June 5 a May "
+       "jobs report far above expectations fuels bets on a Fed rate hike, and chip and AI stocks (Nvidia) lead the "
+       "fall amid US–Iran tensions.",
+       "https://finance.yahoo.com/markets/stocks/articles/stocks-drop-ai-rally-pauses-013941709.html"),
+    _e("2026-08-24", "2026-09-17", ["geo", "tech", "fed"],
+       "Escaladarea războiului SUA–Iran duce petrolul Brent peste 100 $/baril (9 septembrie); pe 14 septembrie, "
+       "șefii Anthropic, OpenAI și SpaceX cer încetinirea dezvoltării AI, iar acțiunile de cipuri pierd aproape 6%; "
+       "în plus, piața se teme de o creștere a dobânzii Fed.",
+       "The US–Iran war escalates and Brent oil tops $100 a barrel (September 9); on September 14 the heads of "
+       "Anthropic, OpenAI and SpaceX call for slowing AI development and chip stocks lose almost 6%; markets also "
+       "fear a Fed rate hike.",
+       "https://www.bnnbloomberg.ca/markets/2026/09/09/us-stocks-fall-on-wall-street-as-oil-prices-jump-above-us100-a-barrel-after-us-and-iran-war-escalates/",
+       "https://www.cnbc.com/2026/09/14/ai-stocks-slowdown-amodei-altman.html"),
     _e("2026-10-06", "2026-10-31", ["tech", "econ"],
        "Îngrijorări că investițiile uriașe în AI nu aduc încă profit (ex. fluxul de numerar negativ al Alphabet), "
        "plus petrol scump, dobânzi și inflație persistente; Nasdaq −5,3% în octombrie.",
