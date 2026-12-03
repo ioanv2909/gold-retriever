@@ -137,6 +137,7 @@ def _page_app():
     end = _dt(2026, 12, 2, 23, 0)
     m.load_history = lambda: [(end - _td(days=400 - i), float(20 + i % 60), "fear") for i in range(401)]
     m.load_sp500 = lambda: [(end - _td(days=400 - i), 5000.0 + i) for i in range(401)]
+    m.load_vstoxx = lambda: [(end - _td(days=400 - i), 15.0 + i % 20) for i in range(401)]
     import market_events
     market_events.news_headlines = lambda s, e, limit=4: [("Stocks fall on [test] news", "https://example.com/a")]
     m.render_history_page()
@@ -147,7 +148,7 @@ def test_history_page_renders_chart_and_period_picker():
     at = AppTest.from_function(_page_app).run(timeout=30)
     assert not at.exception
     assert at.radio[0].value == "1Y" and "Max" in at.radio[0].options
-    assert at.toggle[0].value is True                            # S&P 500 afisat implicit
+    assert at.toggle[0].value is True and at.toggle[1].value is True   # S&P 500 si VSTOXX afisate implicit
     at.radio[0].set_value("Max").run(timeout=30)
     assert not at.exception and at.radio[0].value == "Max"
     assert any(c.value.startswith("401 ") for c in at.caption)  # pe Max: toate cele 401 valori
@@ -259,3 +260,22 @@ def test_every_big_drop_in_the_2020_2026_sample_has_a_checked_reason():
     peaks_and_troughs = [("2026-05-18", "2026-06-10"), ("2026-08-25", "2026-09-16"), ("2025-04-01", "2025-04-08")]
     for a, b in peaks_and_troughs:
         assert me.event_for(date.fromisoformat(a)) and me.event_for(date.fromisoformat(b))
+
+
+# ---- VSTOXX
+def test_parse_vstoxx_reads_stoxx_file_from_start_date():
+    text = ("Date;Symbol;Indexvalue\r\n04.01.1999;V2TX;18.2033\r\n31.07.2020;V2TX;26.1\r\n"
+            "03.08.2020;V2TX;25.5\r\nstricat;V2TX;x\r\n02.12.2026;V2TX;17.3822\r\n")
+    out = ms.parse_vstoxx(text)
+    assert out == [(datetime(2020, 8, 3), 25.5), (datetime(2026, 12, 2), 17.3822)]
+
+
+def test_history_figure_vstoxx_shares_the_0_100_axis():
+    now = datetime(2026, 12, 3, 12)
+    pts = _points()
+    vx = [(now - timedelta(days=900 - i), 15.0 + (i % 30)) for i in range(901)]
+    fig = ms.history_figure(pts, "1Y", now, vstoxx=vx)
+    tr = [d for d in fig.data if d.name == "VSTOXX"]
+    assert len(tr) == 1 and tr[0].yaxis in (None, "y") and tr[0].line.dash == "dot"
+    assert list(fig.layout.yaxis.range) == [0, 100] and fig.layout.showlegend
+    assert min(tr[0].x) >= now - timedelta(days=365)          # fara tragere: doar perioada aleasa

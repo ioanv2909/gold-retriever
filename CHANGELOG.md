@@ -1,3 +1,7 @@
+## 0.4.94 — 2026-12-03
+
+- Fear & Greed history: the VSTOXX (Europe's "VIX", expected volatility of the Euro Stoxx 50, daily from STOXX) is drawn on the same 0–100 axis as a dotted line, with a switch and an explanation; it usually rises when Fear & Greed falls.
+
 ## 0.4.93 — 2026-12-03
 
 - Fear & Greed history: checked reasons for the May–June 2026 drop (hot inflation and jobs data, Fed hike bets, chip sell-off, US–Iran tensions) and the August–September 2026 drop (Iran war escalation with oil above $100, AI leaders calling for a slowdown); a reason can now cite a second source.

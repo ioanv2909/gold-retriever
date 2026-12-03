@@ -231,14 +231,46 @@ def load_sp500(start="2020-08-01"):
 
 
 SP500_COLOR = "#8e6bbf"
+VSTOXX_COLOR = "#1f9bb5"
+_VSTOXX = "https://www.stoxx.com/document/Indices/Current/HistoricalData/h_v2tx.txt"
 
 
-def history_figure(points, choice, now, pan=False, sp500=None, reasons=None):
+def parse_vstoxx(text, start=date(2020, 8, 1)):
+    """[(datetime, valoare)] din fisierul STOXX "Date;Symbol;Indexvalue" (data dd.mm.yyyy), de la start."""
+    out = []
+    for line in text.splitlines():
+        parts = line.strip().split(";")
+        if len(parts) < 3:
+            continue
+        try:
+            day = datetime.strptime(parts[0], "%d.%m.%Y")
+            value = float(parts[2])
+        except ValueError:  # antetul sau o linie stricata
+            continue
+        if day.date() >= start and 0 < value < 200:
+            out.append((day, value))
+    return sorted(out)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def load_vstoxx():
+    """Istoricul zilnic VSTOXX (volatilitatea asteptata a Euro Stoxx 50) de la STOXX; [] la eroare."""
+    try:
+        response = requests.get(_VSTOXX, headers={"User-Agent": _CNN_HEADERS["User-Agent"]}, timeout=15)
+        response.raise_for_status()
+        return parse_vstoxx(response.text)
+    except requests.RequestException:
+        return []
+
+
+def history_figure(points, choice, now, pan=False, sp500=None, reasons=None, vstoxx=None):
     """Graficul Plotly al istoricului: linia indicelui peste benzile zonelor, axa Y 0-100, bara verticala la hover.
     pan: graficul primeste si datele dinainte de perioada aleasa (se poate trage in timp), dar se deschide pe ea.
     sp500: [(moment, pret)] desenat pe axa din dreapta (alte unitati decat 0-100).
     reasons: [{"start": date, "end": date, "hover": text}] scaderile explicate: zona gri pe grafic si motivul in
-    popup pentru fiecare zi din interval."""
+    popup pentru fiecare zi din interval.
+    vstoxx: [(moment, valoare)] volatilitatea europeana, pe aceeasi axa 0-100 (valorile ei stau de regula intre 10 si
+    90; cand urca, Fear & Greed de obicei coboara)."""
     import plotly.graph_objects as go
     xs = [p[0] for p in points]
     start = range_start(choice, now)
@@ -249,6 +281,8 @@ def history_figure(points, choice, now, pan=False, sp500=None, reasons=None):
         points = sel if len(sel) >= 2 else points[-2:]
         if sp500:
             sp500 = [p for p in sp500 if p[0] >= start]
+        if vstoxx:
+            vstoxx = [p for p in vstoxx if p[0] >= start]
     fig = go.Figure()
     for lo, hi, color, _r in _ZONES:
         fig.add_hrect(y0=lo, y1=hi, fillcolor=color, opacity=0.13, line_width=0, layer="below", name="zone")
@@ -277,6 +311,14 @@ def history_figure(points, choice, now, pan=False, sp500=None, reasons=None):
     fig.update_layout(height=380, margin=dict(l=10, r=10, t=20, b=10), showlegend=False,
                       paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", hovermode="x unified")
     fig.update_yaxes(range=[0, 100], tickvals=[0, 25, 45, 55, 75, 100])
+    legend = dict(showlegend=True, legend=dict(orientation="h", yanchor="bottom", y=1.01, x=0, itemclick=False,
+                                               itemdoubleclick=False), margin=dict(l=10, r=10, t=40, b=10))
+    if vstoxx:
+        fig.add_trace(go.Scatter(
+            x=[p[0] for p in vstoxx], y=[p[1] for p in vstoxx], mode="lines", name="VSTOXX",
+            line=dict(color=VSTOXX_COLOR, width=1.4, dash="dot"), hovertemplate="%{y:.1f}<extra></extra>",
+        ))
+        fig.update_layout(**legend)
     if sp500:
         fig.add_trace(go.Scatter(
             x=[p[0] for p in sp500], y=[p[1] for p in sp500], mode="lines", name="S&P 500", yaxis="y2",
@@ -290,9 +332,7 @@ def history_figure(points, choice, now, pan=False, sp500=None, reasons=None):
             yaxis2=dict(overlaying="y", side="right", showgrid=False, range=[lo - pad, hi + pad],
                         tickformat=",.0f", fixedrange=True, title=dict(text="S&P 500", font=dict(color=SP500_COLOR)),
                         tickfont=dict(color=SP500_COLOR)),
-            showlegend=True, legend=dict(orientation="h", yanchor="bottom", y=1.01, x=0, itemclick=False,
-                                         itemdoubleclick=False),
-            margin=dict(l=10, r=10, t=40, b=10))
+            **legend)
     fig.update_xaxes(range=[x0, now])
     return fig
 
@@ -344,13 +384,18 @@ def render_history_page():
         st.session_state["fg_range"] = "1Y"
     choice = mobile.period_picker(t("fear_greed.period"), list(ranges), key="fg_range", label_visibility="collapsed")
     show_sp = st.toggle(t("fear_greed.show_sp500"), value=True, key="fg_sp500")
+    show_vx = st.toggle(t("fear_greed.show_vstoxx"), value=True, key="fg_vstoxx",
+                        help=t("fear_greed.vstoxx_help"))
+    vstoxx = load_vstoxx() if show_vx else None
+    if show_vx and not vstoxx:
+        st.caption(t("fear_greed.vstoxx_missing"))
     sp500 = load_sp500() if show_sp else None
     if show_sp and not sp500:
         st.caption(t("fear_greed.sp500_missing"))
     now = datetime.now()
     pan = not mobile.compact()
     reasons = drop_reasons(points, lang())
-    fig = history_figure(points, choice, now, pan=pan, sp500=sp500, reasons=reasons)
+    fig = history_figure(points, choice, now, pan=pan, sp500=sp500, reasons=reasons, vstoxx=vstoxx)
     mobile.plotly_chart(fig, pan=pan, width="stretch", key="fear_greed_history_chart")
     st.caption(t("fear_greed.reasons_help"))
     start = range_start(choice, now)
