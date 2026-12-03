@@ -169,6 +169,7 @@ def test_history_page_renders_chart_and_period_picker(monkeypatch):
     assert any(c.value.startswith("401 ") for c in at.caption)  # pe Max: toate cele 401 valori
     assert any(e.label == ms.t("fg_stats.title") for e in at.expander)  # tabelele "ce a urmat dupa fiecare zona"
     assert any(e.label == ms.t("fg_tr.title") for e in at.expander)     # episoadele si regula celor trei transe
+    assert any(e.label == ms.t("plan.title") for e in at.expander)      # planul de cumparare propus
     at.toggle[4].set_value(False).run(timeout=30)                      # fara S&P 500
     assert not at.exception
     at.toggle[0].set_value(False).run(timeout=30)                      # fara linia CNN
@@ -532,3 +533,21 @@ def test_fear_level_alert_has_history_but_no_tranches():
     assert level == "fear" and "European markets are in fear" in text and "day 4 of fear" in text
     assert ms.t("fg_alert.fear_step", _lang="EN") in text and "tranche 1" not in text
     assert cur["fear_start"] == cur["start"]
+
+
+@pytest.mark.parametrize("vals,key", [([60, 60, 60], "plan.now_none"), ([60, 40, 38], "plan.now_fear"),
+                                      ([60, 40, 20, 18], "plan.now_extreme_1"), ([60] + [20] * 8, "plan.now_extreme_2"),
+                                      ([60] + [20] * 12, "plan.now_extreme_3"), ([60] + [20] * 20, "plan.now_extreme_4")])
+def test_plan_status_follows_the_steps(vals, key):
+    import fear_episodes as fe
+    pts = [(datetime(2026, 1, 1) + timedelta(days=i), float(v)) for i, v in enumerate(vals)]
+    _level, cur = fe.market_level(pts)
+    kw = {} if cur is None else {"start": f"{cur['start']:%d.%m.%Y}", "day": cur["days"]}
+    assert ms.plan_status("SUA", pts, "RO") == ms.t(key, _lang="RO", market="SUA", **kw)
+
+
+def test_plan_steps_add_up_and_alerts_quote_the_plan():
+    body = ms.t("plan.body", _lang="RO")
+    assert body.count("**25%**") == 4 and "**20%**" in body
+    assert "25% din rezervă" in ms.t("fg_alert.fear_step", _lang="RO")
+    assert "25% din rezervă acum" in ms.t("fg_alert.next_second", _lang="RO", day=6)

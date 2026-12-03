@@ -571,6 +571,38 @@ def render_fear_alerts():
             st.rerun()
 
 
+def plan_status(market, fg_points, lang_now=None):
+    """Unde e o piata in planul de cumparare propus, ca text (vezi "plan.body")."""
+    import fear_episodes as fe
+
+    def tl(key, **kw):
+        return t(key, _lang=lang_now, **kw) if lang_now else t(key, **kw)
+    level, cur = fe.market_level(fg_points)
+    if not level:
+        return tl("plan.now_none", market=market)
+    kw = {"market": market, "start": f"{cur['start']:%d.%m.%Y}", "day": cur["days"]}
+    if level == "fear":
+        return tl("plan.now_fear", **kw)
+    d = cur["days"]
+    if d < fe.SECOND:
+        return tl("plan.now_extreme_1", **kw)
+    if d <= fe.LONG_EPISODE:
+        return tl("plan.now_extreme_2", **kw)
+    if d < fe.LONG_THIRD:
+        return tl("plan.now_extreme_3", **kw)
+    return tl("plan.now_extreme_4", **kw)
+
+
+def render_buy_plan(us_points, eu_points):
+    """Sectiunea de sub grafic: planul de cumparare propus si unde e acum fiecare piata in el."""
+    with st.expander(t("plan.title")):
+        st.markdown(t("plan.body"))
+        st.markdown(t("plan.now_title"))
+        st.markdown("\n".join(f"- {plan_status(name, pts)}" for name, pts in
+                               ((t("fg_stats.us").split(":")[0], us_points), (t("fg_stats.eu").split(":")[0], eu_points))))
+        st.caption(t("plan.caveat"))
+
+
 def render_tranche_test(us_points, eu_points):
     """Sectiunea de sub grafic: episoadele de frica extrema si testul regulii celor trei transe (fear_episodes)."""
     import pandas as pd
@@ -893,5 +925,6 @@ def render_history_page():
     if on != sentiment_alerts.email_enabled():
         sentiment_alerts.set_email_enabled(on)
     eu_all = eu_sentiment.history()
+    render_buy_plan(points, eu_all)
     render_zone_returns(points, eu_all)
     render_tranche_test(points, eu_all)

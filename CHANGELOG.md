@@ -1,3 +1,7 @@
+## 0.4.108 — 2026-12-03
+
+- Fear & Greed history: a "Proposed buying plan" section: keep investing monthly, set aside a reserve (e.g. 20% of the monthly amount) and use it in four 25% steps (first day of fear; first day of extreme fear; day 6 of extreme fear; day 16 or the exit from extreme fear), invest an unused reserve after 12 months, never sell in fear; each step with the reason from the analyses, plus where the US and European markets are in the plan right now. The home page notices and emails quote the same steps and percentages.
+
 ## 0.4.107 — 2026-12-03
 
 - Fear & Greed notices and emails: "is in fear" instead of "has entered fear", since a notice can come many days into an episode (for example the first check after the update).

@@ -55,8 +55,8 @@ _T = {
         "EN": " Since 2020: ~{per_year} fear episodes a year, lasting a median {days} days; the market low usually came early (median: day {min_day}), and the first day of fear was a median of only {first} above the low. In the 3 months after the low the market rose by a median {rebound}.",
     },
     "fg_alert.fear_step": {
-        "RO": "Poate merita evaluat dacă investești bani în plus; la frică, împărțirea în tranșe nu a ajutat în medie. Dacă indicele coboară sub 25 (frică extremă), primești un anunț separat.",
-        "EN": "It may be worth considering whether to invest extra money; in fear, splitting into tranches did not help on average. If the index falls below 25 (extreme fear), you get a separate notice.",
+        "RO": "Planul propus: **25% din rezervă** la intrarea în frică, o singură dată pe episod (la frică, împărțirea în tranșe nu a ajutat în medie); restul rezervei rămâne pentru frica extremă. Dacă indicele coboară sub 25, primești un anunț separat.",
+        "EN": "The proposed plan: **25% of the reserve** on entering fear, once per episode (in fear, splitting into tranches did not help on average); the rest of the reserve stays for extreme fear. If the index falls below 25, you get a separate notice.",
     },
     "fg_alert.event": {"RO": "Fear & Greed: intrare în frică / frică extremă (fiecărui utilizator)",
                        "EN": "Fear & Greed: entering fear / extreme fear (to each user)"},
@@ -78,14 +78,71 @@ _T = {
                      "EN": " {name} is {value}, above {limit}: volatility confirms the panic too."},
     "fg_alert.history": {"RO": " Din 2020, minimul bursei a venit de obicei devreme (mediana: ziua {min_day} a episodului), iar în 3 luni după minim piața a crescut în mediană cu {rebound}.",
                          "EN": " Since 2020 the market low usually came early (median: day {min_day} of the episode), and in the 3 months after the low the market rose by a median {rebound}."},
-    "fg_alert.next_second": {"RO": "Poate merita evaluat dacă investești bani în plus; dacă da, eventual în tranșe: una acum, următoarea în ziua {day}.",
-                             "EN": "It may be worth considering whether to invest extra money; if so, perhaps in tranches: one now, the next on day {day}."},
-    "fg_alert.next_third_short": {"RO": "Dacă investești în tranșe: următoarea la ieșirea din frica extremă sau, dacă episodul trece de {long} zile, în ziua {third}.",
-                                  "EN": "If you invest in tranches: the next one when extreme fear ends or, if the episode lasts over {long} days, on day {third}."},
-    "fg_alert.next_third_long": {"RO": "Episod lung (de obicei o scădere mai serioasă): dacă investești în tranșe, ultima în ziua {third}.",
-                                 "EN": "A long episode (usually a more serious decline): if you invest in tranches, the last one on day {third}."},
-    "fg_alert.long_episode": {"RO": "Episod lung, ca în 2022 sau aprilie 2025: minimul a venit în astfel de cazuri mai târziu (ziua 15–30).",
-                              "EN": "A long episode, as in 2022 or April 2025: in such cases the low came later (day 15–30)."},
+    "fg_alert.next_second": {"RO": "Planul propus: **25% din rezervă acum** (prima zi de frică extremă) și încă **25% în ziua {day}**.",
+                             "EN": "The proposed plan: **25% of the reserve now** (first day of extreme fear) and another **25% on day {day}**."},
+    "fg_alert.next_third_short": {"RO": "Planul propus: ultimii **25% din rezervă** la ieșirea din frica extremă sau, dacă episodul trece de {long} zile, în ziua {third}.",
+                                  "EN": "The proposed plan: the last **25% of the reserve** when extreme fear ends or, if the episode lasts over {long} days, on day {third}."},
+    "fg_alert.next_third_long": {"RO": "Episod lung (de obicei o scădere mai serioasă): planul propus pune ultimii **25% din rezervă** în ziua {third}.",
+                                 "EN": "A long episode (usually a more serious decline): the proposed plan puts the last **25% of the reserve** on day {third}."},
+    "fg_alert.long_episode": {"RO": "Episod lung, ca în 2022 sau aprilie 2025: minimul a venit în astfel de cazuri mai târziu (ziua 15–30). Toți pașii planului propus au trecut; continuă investiția lunară.",
+                              "EN": "A long episode, as in 2022 or April 2025: in such cases the low came later (day 15–30). All steps of the proposed plan are done; keep investing monthly."},
+    "plan.title": {"RO": "📘 Plan de cumpărare propus: când, în ce punct și cu cât din banii puși deoparte",
+                   "EN": "📘 Proposed buying plan: when, at which point and with how much of the money set aside"},
+    "plan.body": {
+        "RO": """**1. Baza: investiția lunară, indiferent de termometre.** Investește în fiecare lună aceeași sumă, și în frică, și în lăcomie. Datele din 2020 arată că așteptarea fricii costă: și după perioadele de lăcomie bursa a crescut.
+
+**2. Rezerva pentru oportunități.** Pune deoparte o parte din suma lunară, de exemplu **20%**, într-un loc sigur și ușor de retras (cont de economii, fond monetar). Doar rezerva se folosește după termometre; investiția lunară (restul de 80%) merge mai departe ca de obicei.
+
+**3. Când și cât din rezervă.** Folosește termometrul pieței în care investești: CNN și VIX pentru SUA sau un ETF global, Fear & Greed Europa și VSTOXX pentru acțiuni și ETF-uri europene.
+
+| Pas | Când | Din rezervă | De ce (din datele 2020–2026) |
+|---|---|---|---|
+| 1 | Prima zi în **frică** (indicele sub 45) | **25%** | prima zi a fost în mediană doar cu ~1,7% peste minimul episodului |
+| 2 | Prima zi în **frică extremă** (sub 25) | **25%** | prima zi a fost în mediană cu ~2,6–3,6% peste minim |
+| 3 | **Ziua 6** de frică extremă | **25%** | minimul bursei a venit în mediană în ziua 5–6 |
+| 4 | **Ziua 16** dacă frica extremă ține peste 10 zile; altfel prima zi după ieșirea din frica extremă | **25%** | protejează în scăderile lungi, ca în 2022 și aprilie 2025 |
+
+**4. Dacă frica nu ajunge la frică extremă,** restul de 75% rămâne pentru episodul următor. Episoadele de frică apar de ~4–5 ori pe an, cele de frică extremă de ~3 ori pe an în SUA și ~2–3 ori în Europa.
+
+**5. Rezerva nu stă pe loc mai mult de 12 luni.** Dacă n-ai folosit-o într-un an, investește-o oricum: banii ținuți deoparte prea mult pierd creșterea bursei.
+
+**6. Nu vinde în frică.** Frica extremă a fost urmată în mediană de o creștere de 7–11% în 3 luni de la minim; vânzarea în panică transformă o scădere temporară în pierdere.""",
+        "EN": """**1. The base: monthly investing, whatever the gauges say.** Invest the same amount every month, in fear and in greed. Data since 2020 shows that waiting for fear costs money: markets also rose after greedy periods.
+
+**2. A reserve for opportunities.** Set aside part of the monthly amount, for example **20%**, somewhere safe and easy to withdraw (savings account, money market fund). Only the reserve follows the gauges; the monthly investment (the other 80%) goes on as usual.
+
+**3. When and how much of the reserve.** Use the gauge of the market you invest in: CNN and VIX for the US or a global ETF, Fear & Greed Europe and VSTOXX for European stocks and ETFs.
+
+| Step | When | From the reserve | Why (from 2020–2026 data) |
+|---|---|---|---|
+| 1 | First day in **fear** (index below 45) | **25%** | the first day was a median of only ~1.7% above the episode's low |
+| 2 | First day in **extreme fear** (below 25) | **25%** | the first day was a median of ~2.6–3.6% above the low |
+| 3 | **Day 6** of extreme fear | **25%** | the market low came on day 5–6 (median) |
+| 4 | **Day 16** if extreme fear lasts over 10 days; otherwise the first day after extreme fear ends | **25%** | protects in long declines, as in 2022 and April 2025 |
+
+**4. If fear does not reach extreme fear,** the remaining 75% stays for the next episode. Fear episodes come ~4–5 times a year, extreme fear ~3 times a year in the US and ~2–3 in Europe.
+
+**5. The reserve does not sit idle for more than 12 months.** If you have not used it in a year, invest it anyway: money kept aside too long misses the market's growth.
+
+**6. Do not sell in fear.** Extreme fear was followed by a median 7–11% rise in the 3 months after the low; panic selling turns a temporary drop into a loss.""",
+    },
+    "plan.now_title": {"RO": "**Unde e acum fiecare piață în plan:**", "EN": "**Where each market is in the plan now:**"},
+    "plan.now_none": {"RO": "{market}: fără frică acum, niciun pas din rezervă; continuă investiția lunară.",
+                      "EN": "{market}: no fear now, no step from the reserve; keep investing monthly."},
+    "plan.now_fear": {"RO": "{market}: în frică din {start} (ziua {day}). Pasul 1 (25%) era în prima zi; dacă urmează frica extremă, vin pașii 2–4.",
+                      "EN": "{market}: in fear since {start} (day {day}). Step 1 (25%) was on the first day; if extreme fear follows, steps 2–4 come next."},
+    "plan.now_extreme_1": {"RO": "{market}: frică extremă din {start} (ziua {day}). Pasul 2 (25%) în prima zi de frică extremă; urmează pasul 3 (25%) în ziua 6.",
+                           "EN": "{market}: extreme fear since {start} (day {day}). Step 2 (25%) on the first day of extreme fear; step 3 (25%) comes on day 6."},
+    "plan.now_extreme_2": {"RO": "{market}: frică extremă din {start} (ziua {day}). Pașii 2 și 3 au trecut; pasul 4 (25%) la ieșirea din frica extremă sau în ziua 16 dacă ține peste 10 zile.",
+                           "EN": "{market}: extreme fear since {start} (day {day}). Steps 2 and 3 are done; step 4 (25%) when extreme fear ends or on day 16 if it lasts over 10 days."},
+    "plan.now_extreme_3": {"RO": "{market}: frică extremă din {start} (ziua {day}), episod lung. Pașii 2 și 3 au trecut; pasul 4 (25%) în ziua 16.",
+                           "EN": "{market}: extreme fear since {start} (day {day}), a long episode. Steps 2 and 3 are done; step 4 (25%) on day 16."},
+    "plan.now_extreme_4": {"RO": "{market}: frică extremă din {start} (ziua {day}), episod lung. Toți pașii au trecut; continuă investiția lunară.",
+                           "EN": "{market}: extreme fear since {start} (day {day}), a long episode. All steps are done; keep investing monthly."},
+    "plan.caveat": {
+        "RO": "Planul este o propunere construită din analizele de pe această pagină, pe date 2020–2026 (eșantion mic, fără costuri și taxe). Pașii au fost testați separat, nu planul întreg ca strategie. Procentele (20% rezervă, 4 × 25%) sunt un punct de plecare, de adaptat la cât îți permiți să ții investit pe termen lung. Nu este o recomandare personală de investiții.",
+        "EN": "The plan is a proposal built from the analyses on this page, on 2020–2026 data (small sample, no costs or taxes). The steps were tested separately, not the whole plan as a strategy. The percentages (20% reserve, 4 × 25%) are a starting point, to be adapted to how much you can keep invested long term. This is not personal investment advice.",
+    },
     "fg_alert.not_advice": {"RO": "Nu e o recomandare personală.", "EN": "Not personal advice."},
     "fg_alert.details": {"RO": "Istoric și analiză", "EN": "History and analysis"},
     "fg_tr.title": {"RO": "🧪 Frică extremă: cât durează, când vine minimul și regula celor trei tranșe",
