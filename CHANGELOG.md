@@ -1,3 +1,8 @@
+## 0.4.95 — 2026-12-03
+
+- Fear & Greed history: the VIX (US volatility) is added on the 0–100 axis with its own switch; VSTOXX now has its own color and a solid line.
+- Home page: a VSTOXX gauge (Europe's volatility, last close from STOXX) next to the Fear & Greed gauge, with zones from "very calm" to "panic"; a click opens the history chart.
+
 ## 0.4.94 — 2026-12-03
 
 - Fear & Greed history: the VSTOXX (Europe's "VIX", expected volatility of the Euro Stoxx 50, daily from STOXX) is drawn on the same 0–100 axis as a dotted line, with a switch and an explanation; it usually rises when Fear & Greed falls.

@@ -201,6 +201,100 @@ def render_fear_and_greed(link=True):
     """)
 
 
+# Termometrul VSTOXX: scala 10-45 (valorile obisnuite), zone de volatilitate de la verde (calm) la rosu (panica)
+VOL_SCALE = (10.0, 45.0)
+VOL_ZONES = ((15, "very_calm", "#3c9b74"), (20, "calm", "#8cb978"), (25, "normal", "#e3bd58"),
+             (35, "tense", "#e88b55"), (None, "panic", "#db555c"))
+
+
+def vol_zone(value):
+    """Cheia zonei de volatilitate (very_calm ... panic) pentru o valoare VSTOXX/VIX."""
+    for limit, key, _c in VOL_ZONES:
+        if limit is None or value < limit:
+            return key
+    return "panic"
+
+
+def _vol_gradient():
+    lo, hi = VOL_SCALE
+    stops, prev = [], 0.0
+    for limit, _k, color in VOL_ZONES:
+        end = 100.0 if limit is None else (limit - lo) / (hi - lo) * 100
+        stops.append(f"{color} {prev:.1f}% {end:.1f}%")
+        prev = end
+    return ", ".join(stops)
+
+
+def vstoxx_gauge_html(value, day, link=True):
+    """HTML-ul termometrului VSTOXX (acelasi aspect ca Fear & Greed); link: clic -> pagina cu istoricul."""
+    lo, hi = VOL_SCALE
+    pos = min(max((value - lo) / (hi - lo) * 100, 0.0), 100.0)
+    zone = t(f"vstoxx.{vol_zone(value)}")
+    footer_right = t("vstoxx.close", date=f"{day:%d.%m.%Y}")
+    open_tag = close_tag = ""
+    if link:
+        open_tag = (f'<a class="gr-fear-greed-open" href="?page={HISTORY_PAGE}" target="_self" '
+                    f'title="{t("fear_greed.open_history")}">')
+        close_tag = "</a>"
+        footer_right += f" · {t('fear_greed.history_link')}"
+    return f"""
+        <style>
+          .gr-vol {{ box-sizing: border-box; max-width: 30rem; padding: .75rem 1rem; margin-bottom: .25rem;
+                     border: 1px solid color-mix(in srgb, currentColor 20%, transparent); border-radius: .75rem; }}
+          .gr-vol-header, .gr-vol-footer {{ display: flex; justify-content: space-between; align-items: baseline;
+                                            flex-wrap: wrap; gap: .25rem .75rem; }}
+          .gr-vol-header a {{ font-weight: 600; }}
+          .gr-vol-score {{ font-size: 1.35rem; font-weight: 700; line-height: 1; }}
+          .gr-vol-track {{ position: relative; height: .55rem; margin: .7rem .25rem .5rem; border-radius: .35rem;
+                           background: linear-gradient(to right, {_vol_gradient()}); }}
+          .gr-vol-marker {{ position: absolute; top: 50%; width: .85rem; height: .85rem; border: 2px solid currentColor;
+                            border-radius: 50%; background: var(--st-background-color, var(--background-color, #fff));
+                            transform: translate(-50%, -50%); }}
+          .gr-vol-footer {{ font-size: .8rem; }}
+          a.gr-fear-greed-open {{ display: block; color: inherit; text-decoration: none; border-radius: .5rem; }}
+          a.gr-fear-greed-open:hover .gr-vol-footer span:last-child {{ text-decoration: underline; }}
+        </style>
+        <div class="gr-vol">
+          <div class="gr-vol-header">
+            <a href="{_VSTOXX_SOURCE}" target="_blank" rel="noopener noreferrer"
+               title="{t('fear_greed.vstoxx_help')}">VSTOXX · {t('vstoxx.subtitle')}</a>
+            <span class="gr-vol-score">{value:.1f}</span>
+          </div>
+          {open_tag}
+          <div class="gr-vol-track" aria-hidden="true"><span class="gr-vol-marker" style="left: {pos:.2f}%"></span></div>
+          <div class="gr-vol-footer"><strong>{zone}</strong><span>{footer_right}</span></div>
+          {close_tag}
+        </div>
+    """
+
+
+_VSTOXX_SOURCE = "https://www.stoxx.com/index/v2tx/"
+
+
+def render_vstoxx_gauge(link=True):
+    """Termometrul VSTOXX (ultima inchidere din fisierul oficial STOXX)."""
+    data = load_vstoxx()
+    if not data:
+        st.caption(f"VSTOXX · {t('fear_greed.vstoxx_missing')}")
+        return
+    day, value = data[-1]
+    st.html(vstoxx_gauge_html(value, day, link=link))
+
+
+def render_market_gauges():
+    """Pagina principala: Fear & Greed si VSTOXX alaturi (pe telefon unul sub altul)."""
+    import mobile
+    if mobile.compact():
+        render_fear_and_greed()
+        render_vstoxx_gauge()
+        return
+    left, right = st.columns(2)
+    with left:
+        render_fear_and_greed()
+    with right:
+        render_vstoxx_gauge()
+
+
 _ZONES = ((0, 25, "#db555c", "extreme fear"), (25, 45, "#e88b55", "fear"), (45, 55, "#e3bd58", "neutral"),
           (55, 75, "#8cb978", "greed"), (75, 100, "#3c9b74", "extreme greed"))
 HISTORY_RANGES = ("1M", "3M", "6M", "YTD", "1Y", "3Y", "5Y", "Max")
@@ -218,20 +312,33 @@ def range_start(choice, now):
     return None
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
-def load_sp500(start="2020-08-01"):
-    """[(datetime local fara fus, inchidere)] zilnic pentru S&P 500 (^GSPC, in puncte); [] la eroare."""
+def _yahoo_daily(symbol, start):
+    """[(datetime local fara fus, inchidere)] zilnic de la Yahoo; [] la eroare (seriile sunt un plus pe grafic)."""
     try:
         import yfinance as yf
-        from benchmark import SYMBOL, to_local_naive
-        closes = to_local_naive(yf.Ticker(SYMBOL).history(start=start, interval="1d", timeout=10)["Close"])
+        from benchmark import to_local_naive
+        closes = to_local_naive(yf.Ticker(symbol).history(start=start, interval="1d", timeout=10)["Close"])
         return [(ts.to_pydatetime(), float(v)) for ts, v in closes.items()]
-    except Exception:  # S&P 500 e un plus: graficul ramane si fara el
+    except Exception:
         return []
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def load_sp500(start="2020-08-01"):
+    """[(datetime local fara fus, inchidere)] zilnic pentru S&P 500 (^GSPC, in puncte); [] la eroare."""
+    from benchmark import SYMBOL
+    return _yahoo_daily(SYMBOL, start)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def load_vix(start="2020-08-01"):
+    """[(datetime local fara fus, inchidere)] zilnic pentru VIX (volatilitatea asteptata a S&P 500); [] la eroare."""
+    return _yahoo_daily("^VIX", start)
+
+
 SP500_COLOR = "#8e6bbf"
-VSTOXX_COLOR = "#1f9bb5"
+VSTOXX_COLOR = "#e08a00"
+VIX_COLOR = "#c2185b"
 _VSTOXX = "https://www.stoxx.com/document/Indices/Current/HistoricalData/h_v2tx.txt"
 
 
@@ -263,14 +370,15 @@ def load_vstoxx():
         return []
 
 
-def history_figure(points, choice, now, pan=False, sp500=None, reasons=None, vstoxx=None):
+def history_figure(points, choice, now, pan=False, sp500=None, reasons=None, vstoxx=None, vix=None):
     """Graficul Plotly al istoricului: linia indicelui peste benzile zonelor, axa Y 0-100, bara verticala la hover.
     pan: graficul primeste si datele dinainte de perioada aleasa (se poate trage in timp), dar se deschide pe ea.
     sp500: [(moment, pret)] desenat pe axa din dreapta (alte unitati decat 0-100).
     reasons: [{"start": date, "end": date, "hover": text}] scaderile explicate: zona gri pe grafic si motivul in
     popup pentru fiecare zi din interval.
     vstoxx: [(moment, valoare)] volatilitatea europeana, pe aceeasi axa 0-100 (valorile ei stau de regula intre 10 si
-    90; cand urca, Fear & Greed de obicei coboara)."""
+    90; cand urca, Fear & Greed de obicei coboara).
+    vix: [(moment, valoare)] volatilitatea americana (S&P 500), tot pe axa 0-100."""
     import plotly.graph_objects as go
     xs = [p[0] for p in points]
     start = range_start(choice, now)
@@ -283,6 +391,8 @@ def history_figure(points, choice, now, pan=False, sp500=None, reasons=None, vst
             sp500 = [p for p in sp500 if p[0] >= start]
         if vstoxx:
             vstoxx = [p for p in vstoxx if p[0] >= start]
+        if vix:
+            vix = [p for p in vix if p[0] >= start]
     fig = go.Figure()
     for lo, hi, color, _r in _ZONES:
         fig.add_hrect(y0=lo, y1=hi, fillcolor=color, opacity=0.13, line_width=0, layer="below", name="zone")
@@ -313,12 +423,13 @@ def history_figure(points, choice, now, pan=False, sp500=None, reasons=None, vst
     fig.update_yaxes(range=[0, 100], tickvals=[0, 25, 45, 55, 75, 100])
     legend = dict(showlegend=True, legend=dict(orientation="h", yanchor="bottom", y=1.01, x=0, itemclick=False,
                                                itemdoubleclick=False), margin=dict(l=10, r=10, t=40, b=10))
-    if vstoxx:
-        fig.add_trace(go.Scatter(
-            x=[p[0] for p in vstoxx], y=[p[1] for p in vstoxx], mode="lines", name="VSTOXX",
-            line=dict(color=VSTOXX_COLOR, width=1.4, dash="dot"), hovertemplate="%{y:.1f}<extra></extra>",
-        ))
-        fig.update_layout(**legend)
+    for name, series, color in (("VSTOXX", vstoxx, VSTOXX_COLOR), ("VIX", vix, VIX_COLOR)):
+        if series:
+            fig.add_trace(go.Scatter(
+                x=[p[0] for p in series], y=[p[1] for p in series], mode="lines", name=name,
+                line=dict(color=color, width=1.5), hovertemplate="%{y:.1f}<extra></extra>",
+            ))
+            fig.update_layout(**legend)
     if sp500:
         fig.add_trace(go.Scatter(
             x=[p[0] for p in sp500], y=[p[1] for p in sp500], mode="lines", name="S&P 500", yaxis="y2",
@@ -373,7 +484,11 @@ def render_history_page():
         st.query_params.pop("page", None)
         st.rerun()
     st.subheader(t("fear_greed.history_title"))
-    render_fear_and_greed(link=False)
+    _gl, _gr = st.columns(2)
+    with _gl:
+        render_fear_and_greed(link=False)
+    with _gr:
+        render_vstoxx_gauge(link=False)
     with st.spinner(t("fear_greed.history_loading")):
         points = load_history()
     if len(points) < 2:
@@ -389,13 +504,17 @@ def render_history_page():
     vstoxx = load_vstoxx() if show_vx else None
     if show_vx and not vstoxx:
         st.caption(t("fear_greed.vstoxx_missing"))
+    show_vix = st.toggle(t("fear_greed.show_vix"), value=True, key="fg_vix", help=t("fear_greed.vix_help"))
+    vix = load_vix() if show_vix else None
+    if show_vix and not vix:
+        st.caption(t("fear_greed.vix_missing"))
     sp500 = load_sp500() if show_sp else None
     if show_sp and not sp500:
         st.caption(t("fear_greed.sp500_missing"))
     now = datetime.now()
     pan = not mobile.compact()
     reasons = drop_reasons(points, lang())
-    fig = history_figure(points, choice, now, pan=pan, sp500=sp500, reasons=reasons, vstoxx=vstoxx)
+    fig = history_figure(points, choice, now, pan=pan, sp500=sp500, reasons=reasons, vstoxx=vstoxx, vix=vix)
     mobile.plotly_chart(fig, pan=pan, width="stretch", key="fear_greed_history_chart")
     st.caption(t("fear_greed.reasons_help"))
     start = range_start(choice, now)

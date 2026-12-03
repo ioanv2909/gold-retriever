@@ -138,6 +138,7 @@ def _page_app():
     m.load_history = lambda: [(end - _td(days=400 - i), float(20 + i % 60), "fear") for i in range(401)]
     m.load_sp500 = lambda: [(end - _td(days=400 - i), 5000.0 + i) for i in range(401)]
     m.load_vstoxx = lambda: [(end - _td(days=400 - i), 15.0 + i % 20) for i in range(401)]
+    m.load_vix = lambda: [(end - _td(days=400 - i), 14.0 + i % 25) for i in range(401)]
     import market_events
     market_events.news_headlines = lambda s, e, limit=4: [("Stocks fall on [test] news", "https://example.com/a")]
     m.render_history_page()
@@ -148,7 +149,7 @@ def test_history_page_renders_chart_and_period_picker():
     at = AppTest.from_function(_page_app).run(timeout=30)
     assert not at.exception
     assert at.radio[0].value == "1Y" and "Max" in at.radio[0].options
-    assert at.toggle[0].value is True and at.toggle[1].value is True   # S&P 500 si VSTOXX afisate implicit
+    assert [tg.value for tg in at.toggle] == [True, True, True]  # S&P 500, VSTOXX si VIX afisate implicit
     at.radio[0].set_value("Max").run(timeout=30)
     assert not at.exception and at.radio[0].value == "Max"
     assert any(c.value.startswith("401 ") for c in at.caption)  # pe Max: toate cele 401 valori
@@ -166,6 +167,14 @@ def _gauge_app():
     m.load_fear_and_greed = lambda: (32.0, "fear", _dt(2026, 12, 2, 23, 0, tzinfo=_tz.utc))
     m.render_fear_and_greed()
     m.render_fear_and_greed(link=False)
+
+
+def _main_gauges_app():
+    from datetime import datetime as _dt, timezone as _tz
+    import market_sentiment as m
+    m.load_fear_and_greed = lambda: (32.0, "fear", _dt(2026, 12, 2, 23, 0, tzinfo=_tz.utc))
+    m.load_vstoxx = lambda: [(_dt(2026, 12, 1), 18.2), (_dt(2026, 12, 2), 17.38)]
+    m.render_market_gauges()
 
 
 def test_gauge_links_to_history_page_only_on_main_page(monkeypatch):
@@ -276,6 +285,38 @@ def test_history_figure_vstoxx_shares_the_0_100_axis():
     vx = [(now - timedelta(days=900 - i), 15.0 + (i % 30)) for i in range(901)]
     fig = ms.history_figure(pts, "1Y", now, vstoxx=vx)
     tr = [d for d in fig.data if d.name == "VSTOXX"]
-    assert len(tr) == 1 and tr[0].yaxis in (None, "y") and tr[0].line.dash == "dot"
+    assert len(tr) == 1 and tr[0].yaxis in (None, "y") and tr[0].line.dash is None
+    assert tr[0].line.color == ms.VSTOXX_COLOR != ms.VIX_COLOR
     assert list(fig.layout.yaxis.range) == [0, 100] and fig.layout.showlegend
     assert min(tr[0].x) >= now - timedelta(days=365)          # fara tragere: doar perioada aleasa
+
+
+# ---- VIX si termometrul VSTOXX
+def test_history_figure_vix_line_on_0_100_axis():
+    now = datetime(2026, 12, 3, 12)
+    vix = [(now - timedelta(days=300 - i), 14.0 + (i % 25)) for i in range(301)]
+    fig = ms.history_figure(_points(), "1Y", now, vix=vix)
+    tr = [d for d in fig.data if d.name == "VIX"]
+    assert len(tr) == 1 and tr[0].yaxis in (None, "y") and tr[0].line.color == ms.VIX_COLOR
+
+
+@pytest.mark.parametrize("value,zone", [(12, "very_calm"), (17.4, "calm"), (22, "normal"), (30, "tense"), (48, "panic")])
+def test_vol_zone(value, zone):
+    assert ms.vol_zone(value) == zone
+
+
+def test_vstoxx_gauge_html_marker_zone_and_link():
+    out = ms.vstoxx_gauge_html(17.38, datetime(2026, 12, 2))
+    assert "17.4" in out and "02.12.2026" in out and 'href="?page=fear_greed" target="_self"' in out
+    assert "left: 21.09%" in out                                    # (17.38-10)/(45-10)
+    assert "?page=fear_greed" not in ms.vstoxx_gauge_html(17.38, datetime(2026, 12, 2), link=False)
+    assert "left: 100.00%" in ms.vstoxx_gauge_html(80, datetime(2026, 12, 2))   # peste scala: la capat
+
+
+def test_main_page_shows_both_gauges(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    SHOWN_HTML.clear()
+    monkeypatch.setattr(ms.st, "html", lambda body, **kw: SHOWN_HTML.append(body))
+    at = AppTest.from_function(_main_gauges_app).run(timeout=30)
+    assert not at.exception
+    assert any("Fear &amp; Greed" in h for h in SHOWN_HTML) and any("VSTOXX" in h and "17.4" in h for h in SHOWN_HTML)
