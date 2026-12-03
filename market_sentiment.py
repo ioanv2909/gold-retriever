@@ -498,15 +498,18 @@ def history_figure(points, choice, now, pan=False, sp500=None, reasons=None, vst
     for r in reasons or []:
         r_start = datetime(r["start"].year, r["start"].month, r["start"].day)
         r_end = datetime(r["end"].year, r["end"].month, r["end"].day) + timedelta(days=1)
-        if r_end < shown_from:
+        is_eu = r.get("host") == "eu"
+        host = eu if is_eu else points
+        if r_end < shown_from or (is_eu and not eu):   # motivele europene apar doar cu linia europeana
             continue
-        fig.add_vrect(x0=r_start, x1=r_end, fillcolor="#7f7f7f", opacity=0.12, line_width=0, layer="below",
-                      name="reason")
-        days = [p for p in points if r_start <= p[0] < r_end]
+        fig.add_vrect(x0=r_start, x1=r_end, fillcolor=EU_COLOR if is_eu else "#7f7f7f", opacity=0.08 if is_eu else 0.12,
+                      line_width=0, layer="below", name="reason_eu" if is_eu else "reason")
+        days = [p for p in host if r_start <= p[0] < r_end]
         if days:
             # puncte invizibile pe linia indicelui: cu hovermode "x unified" motivul apare in popup in fiecare zi
             fig.add_trace(go.Scatter(
-                x=[p[0] for p in days], y=[p[1] for p in days], mode="markers", name=t("fear_greed.reason"),
+                x=[p[0] for p in days], y=[p[1] for p in days], mode="markers",
+                name=t("eu_fg.reason") if is_eu else t("fear_greed.reason"),
                 marker=dict(size=8, opacity=0, color="#7f7f7f"), showlegend=False,
                 customdata=[r["hover"]] * len(days), hovertemplate="%{customdata}<extra></extra>",
             ))
@@ -548,21 +551,30 @@ def history_figure(points, choice, now, pan=False, sp500=None, reasons=None, vst
     return fig
 
 
-def drop_reasons(points, lang, headlines=None):
+def drop_reasons(points, lang, headlines=None, region="us"):
     """Motivele scaderilor pentru grafic si lista de sub el: explicatiile verificate (market_events.EVENTS) plus,
     pentru scaderile mari gasite automat si neexplicate, titluri de stiri din acele zile.
     headlines(start, end) -> [(titlu, link)]; implicit Google News (market_events.news_headlines).
-    Intoarce [{"start", "end", "hover", "text", "src", "kinds", "auto", "headlines"}], cele mai vechi primele."""
+    region="eu": scaderile indicelui european (points = istoricul lui): motivele din EVENTS_EU, plus motivele globale
+    din EVENTS pentru scaderile europene care cad in ele; popup-ul lor sta pe linia europeana ("host": "eu").
+    Intoarce [{"start", "end", "hover", "text", "src", "kinds", "auto", "headlines", "host"}], cele mai vechi primele."""
     import textwrap
     import market_events as me
-    headlines = headlines or me.news_headlines
-    out = []
-    for ev in me.EVENTS:
-        out.append({"start": ev["start"], "end": ev["end"], "hover": me.hover_text(ev, lang), "text": ev[lang],
-                    "src": ev["src"], "src2": ev.get("src2"), "kinds": me.kinds_label(ev, lang), "auto": False,
-                    "headlines": []})
+    if headlines is None:
+        headlines = (lambda s, e: me.news_headlines(s, e, region="eu")) if region == "eu" else me.news_headlines
+
+    def entry(ev):
+        return {"start": ev["start"], "end": ev["end"], "hover": me.hover_text(ev, lang), "text": ev[lang],
+                "src": ev["src"], "src2": ev.get("src2"), "kinds": me.kinds_label(ev, lang), "auto": False,
+                "headlines": [], "host": region}
+    out = [entry(ev) for ev in (me.EVENTS_EU if region == "eu" else me.EVENTS)]
+    used = {(r["start"], r["end"]) for r in out}
     for peak_dt, _peak, low_dt, _low in me.detect_drops(points):
-        if me.event_for(low_dt) or me.event_for(peak_dt):
+        ev = me.event_for(low_dt, region) or me.event_for(peak_dt, region)
+        if ev:
+            if (ev["start"], ev["end"]) not in used:   # in Europa, o scadere cu cauza globala (motiv din EVENTS)
+                used.add((ev["start"], ev["end"]))
+                out.append(entry(ev))
             continue
         start, end = peak_dt.date(), low_dt.date()
         news = headlines(start, end)
@@ -571,8 +583,9 @@ def drop_reasons(points, lang, headlines=None):
             hover = f"<b>{t('fear_greed.auto_news')}</b><br>{lines}"
         else:
             hover = f"<b>{t('fear_greed.auto_news')}</b><br>{t('fear_greed.no_news')}"
-        out.append({"start": start, "end": end, "hover": hover, "text": "", "src": "", "kinds": "",
-                    "auto": True, "headlines": news})
+        out.append({"start": start, "end": end, "hover": hover, "text": "", "src": "",
+                    "kinds": me.REGION_LABEL["eu"][lang] if region == "eu" else "", "auto": True, "headlines": news,
+                    "host": region})
     return sorted(out, key=lambda r: r["start"])
 
 
@@ -615,6 +628,9 @@ def render_history_page():
     now = datetime.now()
     pan = not mobile.compact()
     reasons = drop_reasons(points, lang())
+    if eu:
+        reasons = sorted(reasons + drop_reasons([(d, v, "") for d, v in eu], lang(), region="eu"),
+                         key=lambda r: r["start"])
     fig = history_figure(points, choice, now, pan=pan, sp500=sp500, reasons=reasons, vstoxx=vstoxx, vix=vix, eu=eu)
     mobile.plotly_chart(fig, pan=pan, width="stretch", key="fear_greed_history_chart")
     st.caption(t("fear_greed.reasons_help"))

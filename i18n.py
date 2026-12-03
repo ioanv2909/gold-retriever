@@ -51,6 +51,7 @@ _T = {
     "fear_greed.vix_missing": {"RO": "Datele VIX nu se pot aduce acum de la Yahoo.",
                                "EN": "VIX data cannot be fetched from Yahoo right now."},
     "eu_fg.europe": {"RO": "Europa", "EN": "Europe"},
+    "eu_fg.reason": {"RO": "Motiv (Europa)", "EN": "Reason (Europe)"},
     "eu_fg.estimated": {"RO": "estimat", "EN": "estimated"},
     "eu_fg.line": {"RO": "Fear & Greed Europa (estimat)", "EN": "Fear & Greed Europe (estimated)"},
     "eu_fg.show": {"RO": "Fear & Greed Europa (estimat de GoldRetriever)", "EN": "Fear & Greed Europe (estimated by GoldRetriever)"},

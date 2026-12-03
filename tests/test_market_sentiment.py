@@ -140,7 +140,7 @@ def _page_app():
     m.load_vstoxx = lambda: [(end - _td(days=400 - i), 15.0 + i % 20) for i in range(401)]
     m.load_vix = lambda: [(end - _td(days=400 - i), 14.0 + i % 25) for i in range(401)]
     import market_events
-    market_events.news_headlines = lambda s, e, limit=4: [("Stocks fall on [test] news", "https://example.com/a")]
+    market_events.news_headlines = lambda s, e, limit=4, region="us": [("Stocks fall on [test] news", "https://example.com/a")]
     m.render_history_page()
 
 
@@ -204,9 +204,10 @@ def test_gauge_links_to_history_page_only_on_main_page(monkeypatch):
 import market_events as me
 
 
-def test_events_are_consistent():
+@pytest.mark.parametrize("events", [me.EVENTS, me.EVENTS_EU], ids=["us", "eu"])
+def test_events_are_consistent(events):
     prev_end = None
-    for ev in me.EVENTS:
+    for ev in events:
         assert ev["start"] <= ev["end"]
         assert prev_end is None or ev["start"] > prev_end          # fara suprapuneri, in ordine
         prev_end = ev["end"]
@@ -365,3 +366,39 @@ def test_eu_gauge_without_data_only_says_it_is_computing(monkeypatch):
     monkeypatch.setattr(ms.st, "caption", lambda text, **kw: shown.append(text))
     ms.render_eu_gauge()
     assert len(shown) == 1 and ms.t("eu_fg.computing") in shown[0]
+
+
+# ---- motivele europene
+def test_eu_events_are_marked_and_take_precedence():
+    assert all(ev["region"] == "eu" for ev in me.EVENTS_EU) and all(ev["region"] == "us" for ev in me.EVENTS)
+    assert "Macron" in me.event_for(date(2024, 6, 12), "eu")["EN"]
+    assert me.event_for(date(2024, 6, 12)) is None                        # in SUA nu a fost o scadere atunci
+    assert "Ukraine" in me.event_for(date(2022, 3, 1), "eu")["EN"]       # cauza globala: motivul din EVENTS
+    assert "Stellantis" in me.event_for(date(2024, 11, 26), "eu")["EN"]  # Europa: tarife, nu decizia Fed
+    assert me.kinds_label(me.event_for(date(2024, 6, 12), "eu"), "RO") == "Europa: Politic"
+
+
+def test_drop_reasons_for_europe():
+    calls = []
+    pts = _series([60, 62, 70, 66, 55, 40, 30, 28, 29, 35, 50, 55])                            # 2027: fara motiv
+    pts += _series([45, 44, 40, 30, 20, 10, 5, 4, 8, 15, 30], start=datetime(2022, 2, 18, 22))  # Ucraina
+    pts.sort()
+    out = ms.drop_reasons(pts, "EN", headlines=lambda s, e: calls.append((s, e)) or [("European stocks slide", "https://x")],
+                          region="eu")
+    assert all(r["host"] == "eu" for r in out)
+    assert len([r for r in out if not r["auto"]]) == len(me.EVENTS_EU) + 1                     # + invazia (globala)
+    auto = [r for r in out if r["auto"]]
+    assert len(auto) == 1 and calls == [(date(2027, 1, 3), date(2027, 1, 8))] and auto[0]["kinds"] == "Europe"
+
+
+def test_eu_reasons_sit_on_the_eu_line_only_when_it_is_shown():
+    now = datetime(2025, 4, 30, 12)
+    pts = _points(days=120, end=now)
+    eu_pts = [(p[0], p[1] / 2) for p in pts]
+    reason = {"start": date(2025, 4, 1), "end": date(2025, 4, 9), "hover": "<b>Europe</b>", "host": "eu"}
+    fig = ms.history_figure(pts, "3M", now, reasons=[reason])
+    assert not [s for s in fig.layout.shapes if s.name == "reason_eu"]          # fara linia europeana: nimic
+    fig = ms.history_figure(pts, "3M", now, reasons=[reason], eu=eu_pts)
+    assert len([s for s in fig.layout.shapes if s.name == "reason_eu"]) == 1
+    tr = [d for d in fig.data if d.name == ms.t("eu_fg.reason")]
+    assert len(tr) == 1 and list(tr[0].y) == [p[1] for p in eu_pts if datetime(2025, 4, 1) <= p[0] < datetime(2025, 4, 10)]

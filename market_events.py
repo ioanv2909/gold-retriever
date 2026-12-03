@@ -1,7 +1,7 @@
 """Motivele scaderilor mari ale CNN Fear & Greed (fara UI).
 
 EVENTS: explicatii scrise de mana si verificate in presa (sursa la fiecare), pentru scaderile importante
-din septembrie 2020 incoace. Fereastra (start, end) acopera scaderea, de la varful dinainte pana la minim.
+ale CNN Fear & Greed (SUA) din septembrie 2020 incoace; EVENTS_EU: la fel, pentru indicele european estimat. Fereastra (start, end) acopera scaderea, de la varful dinainte pana la minim.
 detect_drops: gaseste automat scaderile mari din istoric. Cele fara explicatie in EVENTS primesc titluri de
 stiri din zilele respective (Google News, in engleza), pana se adauga o explicatie verificata aici."""
 import textwrap
@@ -20,12 +20,19 @@ KINDS = {
     "health": {"RO": "Pandemie", "EN": "Pandemic"},
     "tech": {"RO": "Tehnologie / AI", "EN": "Tech / AI"},
     "market": {"RO": "Piață", "EN": "Market"},
+    "politics": {"RO": "Politic", "EN": "Political"},
+    "energy": {"RO": "Energie", "EN": "Energy"},
 }
+REGION_LABEL = {"eu": {"RO": "Europa", "EN": "Europe"}}
 
 
-def _e(start, end, kinds, ro, en, src, src2=None):
+def _e(start, end, kinds, ro, en, src, src2=None, region="us"):
     return {"start": date.fromisoformat(start), "end": date.fromisoformat(end), "kinds": kinds,
-            "RO": ro, "EN": en, "src": src, "src2": src2}
+            "RO": ro, "EN": en, "src": src, "src2": src2, "region": region}
+
+
+def _eu(*args, **kw):
+    return _e(*args, region="eu", **kw)
 
 
 EVENTS = [
@@ -213,10 +220,91 @@ EVENTS = [
 ]
 
 
-def event_for(day):
-    """Explicatia verificata care acopera ziua (date sau datetime); None daca nu exista."""
+# Scaderile indicelui Fear & Greed European (eu_sentiment) cu motiv propriu: cele fara corespondent in SUA sau cu alt
+# motiv decat in SUA. Pentru celelalte, indicele european foloseste explicatiile din EVENTS (cauza a fost globala).
+EVENTS_EU = [
+    _eu("2020-09-01", "2020-09-28", ["health"],
+        "Al doilea val de COVID în Europa și teama de noi carantine (Marea Britanie ia în calcul o a doua carantină "
+        "națională): STOXX 600 −3,2% pe 21 septembrie, cea mai mare scădere din iunie; turismul și băncile conduc "
+        "scăderea.",
+        "Europe's second COVID wave and fear of new lockdowns (the UK weighs a second national lockdown): STOXX 600 "
+        "−3.2% on September 21, the biggest drop since June; travel and banks lead the fall.",
+        "https://uk.finance.yahoo.com/news/lockdown-worries-knock-european-stocks-073850261.html"),
+    _eu("2021-11-04", "2021-12-03", ["health"],
+        "Al patrulea val de COVID și carantina din Austria (19 noiembrie), apoi varianta Omicron: STOXX 600 −3,7% pe "
+        "26 noiembrie, cea mai proastă zi din iunie 2020; turismul −8,8%, băncile −6,9%.",
+        "The fourth COVID wave and Austria's lockdown (November 19), then the Omicron variant: STOXX 600 −3.7% on "
+        "November 26, its worst day since June 2020; travel −8.8%, banks −6.9%.",
+        "https://www.investing.com/news/stock-market-news/european-shares-tumble-on-fears-over-new-virus-variant-2690654",
+        "https://www.irishtimes.com/business/markets/austrian-covid-lockdown-hits-european-stocks-1.4733508"),
+    _eu("2022-06-20", "2022-07-06", ["energy", "econ", "geo"],
+        "Criza gazului: livrările rusești reduse și grevele de pe câmpurile de gaze din Norvegia amenință "
+        "aprovizionarea, crește teama de recesiune în zona euro; pe 5 iulie euro coboară la minimul din 2002.",
+        "The gas crisis: reduced Russian supplies and strikes at Norwegian gas fields threaten supply, and euro area "
+        "recession fears grow; on July 5 the euro falls to its lowest since 2002.",
+        "https://uk.news.yahoo.com/european-stock-markets-tumble-rising-144747906.html",
+        "https://www.malaymail.com/news/money/2022/07/12/european-shares-slip-on-fears-of-energy-supply-shortage/17037"),
+    _eu("2023-05-05", "2023-06-01", ["econ"],
+        "Germania intră în recesiune tehnică (contracție în primul trimestru), iar datele slabe din China lovesc "
+        "acțiunile de lux și auto; plus disputa plafonului datoriei SUA. STOXX 600 are cea mai mare scădere lunară a "
+        "anului (mai).",
+        "Germany slips into a technical recession (Q1 contraction) and weak Chinese data hit luxury and car stocks; "
+        "plus the US debt ceiling fight. The STOXX 600 posts its biggest monthly drop of the year (May).",
+        "https://sg.finance.yahoo.com/news/european-shares-touch-two-month-072430913.html"),
+    _eu("2023-07-27", "2023-08-21", ["econ", "fin"],
+        "Criza imobiliară din China (Country Garden) și randamentele în creștere ale obligațiunilor: STOXX 600 la "
+        "minimul ultimelor șase săptămâni, a treia săptămână la rând de scădere (18 august).",
+        "China's property crisis (Country Garden) and rising bond yields: STOXX 600 at a six-week low, a third "
+        "straight weekly loss (August 18).",
+        "https://investing.com/news/economy/european-shares-open-lower-as-rate-jitters-china-woes-loom-large-3157093"),
+    _eu("2024-06-05", "2024-06-18", ["politics"],
+        "Macron dizolvă Adunarea Națională după alegerile europene (9 iunie): teama unui guvern de extremă dreaptă; "
+        "CAC 40 −6,2% într-o săptămână, cea mai mare scădere din martie 2022, băncile franceze −13–16%.",
+        "Macron dissolves the National Assembly after the EU elections (June 9): fear of a far-right government; "
+        "CAC 40 −6.2% in a week, the biggest drop since March 2022, French banks −13–16%.",
+        "https://bnnbloomberg.ca/macron-election-call-sends-french-markets-to-worst-week-in-years-1.2085269"),
+    _eu("2024-10-11", "2024-11-05", ["tech"],
+        "ASML raportează comenzi la jumătate din așteptări și își reduce prognozele (15 octombrie): acțiunea −16%, "
+        "cea mai mare scădere din 1998, tech −6,5%; a doua zi dezamăgesc și rezultatele LVMH (lux).",
+        "ASML reports orders at half of expectations and cuts its outlook (October 15): shares −16%, the biggest drop "
+        "since 1998, tech −6.5%; the next day LVMH's results (luxury) disappoint too.",
+        "https://www.kitco.com/news/off-the-wire/2024-10-15/tech-stocks-hurt-stoxx-600-asml-logs-biggest-one-day-drop-26-years"),
+    _eu("2024-11-06", "2024-11-28", ["trade"],
+        "După victoria lui Trump, teama de tarife pentru exportatorii europeni: producătorii auto conduc scăderile "
+        "(Stellantis −4,8%, Volkswagen −2,4% pe 26 noiembrie) după amenințările cu tarife pentru China, Mexic și Canada.",
+        "After Trump's win, fear of tariffs on European exporters: carmakers lead the losses (Stellantis −4.8%, "
+        "Volkswagen −2.4% on November 26) after tariff threats against China, Mexico and Canada.",
+        "https://investing.com/news/stock-market-news/auto-stocks-lead-losses-in-europe-on-trumps-tariff-risk-3741457"),
+    _eu("2025-06-12", "2025-06-24", ["geo", "energy"],
+        "Războiul Israel–Iran: loviturile israeliene asupra instalațiilor nucleare iraniene (13 iunie), apoi intrarea "
+        "SUA în conflict (22 iunie); petrolul crește, STOXX 600 la minimul ultimelor șapte săptămâni.",
+        "The Israel–Iran war: Israeli strikes on Iran's nuclear sites (June 13), then the US joins the conflict "
+        "(June 22); oil rises and the STOXX 600 hits a seven-week low.",
+        "https://www.hl.co.uk/shares/stock-market-news/market-reports/europe-close-stoxx-600-hits-one-month-low-after-israeli-airstrikes-on-iran",
+        "https://www.hl.co.uk/shares/stock-market-news/market-reports/archive/europe-close-stocks-hit-seven-week-low-as-us-enters-middle-east-conflict"),
+    _eu("2025-08-18", "2025-09-09", ["politics"],
+        "Criza politică din Franța: premierul Bayrou cere vot de încredere pentru planul de reduceri bugetare "
+        "(25 august) și îl pierde pe 8 septembrie; băncile franceze −6%, randamentul la 10 ani al Franței la maximul "
+        "din martie.",
+        "France's political crisis: PM Bayrou calls a confidence vote on his budget-cut plan (August 25) and loses it "
+        "on September 8; French banks −6%, France's 10-year yield at its highest since March.",
+        "https://www.ig.com/uk/news-and-trade-ideas/french-markets-tumble-as-political-crisis-deepens-250826"),
+    _eu("2026-04-16", "2026-05-13", ["geo", "trade", "econ"],
+        "Războiul SUA–Iran amenință armistițiul (o navă iraniană lovită pe 20 aprilie), Germania își înjumătățește "
+        "prognoza de creștere din cauza conflictului (22 aprilie), iar pe 4 mai revin amenințările cu tarife între SUA "
+        "și UE (STOXX 600 −1%).",
+        "The US–Iran war threatens the ceasefire (an Iranian ship disabled on April 20), Germany halves its growth "
+        "forecast because of the conflict (April 22), and on May 4 US–EU tariff threats return (STOXX 600 −1%).",
+        "https://www.cnbc.com/2026/04/22/european-markets-stoxx-600-ftse-dax-iran-latest-news-oil-price.html",
+        "https://www.cnbc.com/2026/05/04/european-markets-stoxx-600-ftse-dax-cac-iran-latest-news.html"),
+]
+
+
+def event_for(day, region="us"):
+    """Explicatia verificata care acopera ziua (date sau datetime); None daca nu exista.
+    region="eu": intai motivele europene (EVENTS_EU), apoi cele globale/americane (EVENTS)."""
     d = day.date() if isinstance(day, datetime) else day
-    for ev in EVENTS:
+    for ev in (EVENTS_EU + EVENTS) if region == "eu" else EVENTS:
         if ev["start"] <= d <= ev["end"]:
             return ev
     return None
@@ -250,10 +338,15 @@ _NEWS = "https://news.google.com/rss/search"
 _NEWS_QUERY = 'stocks (fall OR falls OR tumble OR slide OR selloff OR "sell-off" OR plunge OR drop)'
 
 
+_NEWS_QUERY_EU = '("European stocks" OR "European shares" OR "STOXX 600") (fall OR falls OR slide OR tumble OR drop OR slump)'
+
+
 @st.cache_data(ttl=7 * 86400, show_spinner=False)
-def news_headlines(start, end, limit=4):
-    """Titluri de stiri despre bursa din intervalul [start, end] (date), de la Google News; [] la eroare."""
-    q = f"{_NEWS_QUERY} after:{start - timedelta(days=1):%Y-%m-%d} before:{end + timedelta(days=1):%Y-%m-%d}"
+def news_headlines(start, end, limit=4, region="us"):
+    """Titluri de stiri despre bursa din intervalul [start, end] (date), de la Google News; [] la eroare.
+    region="eu": titluri despre bursele europene."""
+    query = _NEWS_QUERY_EU if region == "eu" else _NEWS_QUERY
+    q = f"{query} after:{start - timedelta(days=1):%Y-%m-%d} before:{end + timedelta(days=1):%Y-%m-%d}"
     try:
         r = requests.get(_NEWS, params={"q": q, "hl": "en-US", "gl": "US", "ceid": "US:en"}, timeout=8)
         r.raise_for_status()
@@ -271,7 +364,9 @@ def news_headlines(start, end, limit=4):
 
 
 def kinds_label(ev, lang):
-    return " · ".join(KINDS[k][lang] for k in ev["kinds"])
+    kinds = " · ".join(KINDS[k][lang] for k in ev["kinds"])
+    region = REGION_LABEL.get(ev.get("region"))
+    return f"{region[lang]}: {kinds}" if region else kinds
 
 
 def hover_text(ev, lang, width=62):

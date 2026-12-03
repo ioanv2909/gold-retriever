@@ -1,3 +1,7 @@
+## 0.4.98 — 2026-12-03
+
+- European Fear & Greed: checked reasons for its own big drops (`market_events.EVENTS_EU`): Europe's second COVID wave (2020), the fourth wave and Omicron (2021), the 2022 gas crisis, Germany's recession and weak China data (May 2023), China property and yields (Aug 2023), Macron's snap election (June 2024), ASML's warning (Oct 2024), Trump tariff fears for carmakers (Nov 2024), the Israel–Iran war (June 2025), France's confidence vote (Aug–Sept 2025) and the Iran war with US–EU tariff threats (Apr–May 2026). Drops with a global cause reuse the US reasons. On the chart these reasons sit on the European line (teal areas, "Reason (Europe)" in the popup); new unexplained European drops get European market headlines.
+
 ## 0.4.97 — 2026-12-03
 
 - New: an estimated European Fear & Greed index (`eu_sentiment.py`). There is no official one, so it follows CNN's recipe with 6 public inputs for the Euro Stoxx 50 (momentum, 52-week highs vs lows of its 50 stocks, volume breadth, euro high-yield vs Bunds, VSTOXX vs its average, stocks vs Bunds), each scored as its percentile over the past year. The same method on US data tracks CNN with a 0.86 correlation (2020-09 – 2026-12). It is computed in the background every 6 hours into a shared file.
