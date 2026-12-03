@@ -1,3 +1,7 @@
+## 0.4.92 — 2026-12-03
+
+- Fear & Greed history: major drops are shaded gray, and the chart popup explains each one (geopolitical, economic, rates, pandemic...). 26 drops since 2020 have a reason checked against the press, with a source link in the new "Major drops and their reasons" list; newer drops found automatically show Google News headlines from those days until a checked reason is added (`market_events.py`).
+
 ## 0.4.91 — 2026-12-03
 
 - Fear & Greed history: the S&P 500 is drawn on the same chart, on its own right axis (in points) fitted to the chosen period; a switch hides it.

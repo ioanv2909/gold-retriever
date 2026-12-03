@@ -90,7 +90,7 @@ def test_history_figure_has_zones_crosshair_and_period_window():
     fig = ms.history_figure(pts, "1Y", now, pan=False)
     assert fig.layout.hovermode == "x unified"
     assert list(fig.layout.yaxis.range) == [0, 100]
-    assert len(fig.layout.shapes) == 5                      # cele 5 zone, de la frica extrema la lacomie extrema
+    assert sum(s.name == "zone" for s in fig.layout.shapes) == 5   # cele 5 zone, de la frica extrema la lacomie extrema
     x0, x1 = fig.layout.xaxis.range
     assert x1 == now and abs((now - x0) - timedelta(days=365)) < timedelta(seconds=1)
     assert min(fig.data[0].x) >= x0                          # fara tragere: doar perioada aleasa
@@ -137,6 +137,8 @@ def _page_app():
     end = _dt(2026, 12, 2, 23, 0)
     m.load_history = lambda: [(end - _td(days=400 - i), float(20 + i % 60), "fear") for i in range(401)]
     m.load_sp500 = lambda: [(end - _td(days=400 - i), 5000.0 + i) for i in range(401)]
+    import market_events
+    market_events.news_headlines = lambda s, e, limit=4: [("Stocks fall on [test] news", "https://example.com/a")]
     m.render_history_page()
 
 
@@ -151,6 +153,7 @@ def test_history_page_renders_chart_and_period_picker():
     assert any(c.value.startswith("401 ") for c in at.caption)  # pe Max: toate cele 401 valori
     at.toggle[0].set_value(False).run(timeout=30)
     assert not at.exception
+    assert at.expander and "(" in at.expander[0].label          # lista scaderilor cu motivele lor
 
 
 SHOWN_HTML = []
@@ -175,3 +178,76 @@ def test_gauge_links_to_history_page_only_on_main_page(monkeypatch):
     assert 'href="?page=fear_greed" target="_self"' in with_link
     assert "?page=fear_greed" not in without
     assert 'href="https://www.cnn.com/markets/fear-and-greed"' in with_link   # linkul CNN ramane separat
+
+
+# ---- motivele scaderilor (market_events)
+import market_events as me
+
+
+def test_events_are_consistent():
+    prev_end = None
+    for ev in me.EVENTS:
+        assert ev["start"] <= ev["end"]
+        assert prev_end is None or ev["start"] > prev_end          # fara suprapuneri, in ordine
+        prev_end = ev["end"]
+        assert ev["RO"].strip() and ev["EN"].strip() and ev["src"].startswith("https://")
+        assert ev["kinds"] and all(k in me.KINDS for k in ev["kinds"])
+
+
+def test_event_for_known_dates():
+    assert "Liberation Day" in me.event_for(date(2025, 4, 3))["EN"]
+    assert "Ukraine" in me.event_for(datetime(2022, 2, 24, 16))["EN"]
+    assert me.event_for(date(2023, 6, 15)) is None
+
+
+def test_hover_text_is_wrapped_and_labeled():
+    ev = me.event_for(date(2023, 3, 10))
+    out = me.hover_text(ev, "RO")
+    assert out.startswith("<b>Financiar</b><br>") and "Silicon Valley Bank" in out
+    assert all(len(line) <= 62 for line in out.split("<br>")[1:])
+
+
+def _series(values, start=datetime(2027, 1, 1, 22)):
+    return [(start + timedelta(days=i), float(v), "neutral") for i, v in enumerate(values)]
+
+
+def test_detect_drops_finds_peak_and_trough():
+    pts = _series([60, 62, 70, 66, 55, 40, 30, 28, 29, 35, 50, 55])
+    (peak_dt, peak, low_dt, low), = me.detect_drops(pts)
+    assert (peak, low) == (70.0, 28.0) and (low_dt - peak_dt).days == 5
+
+
+def test_detect_drops_ignores_small_or_shallow_falls():
+    assert me.detect_drops(_series([60, 55, 50, 45, 42, 45, 50])) == []        # doar 18 puncte
+    assert me.detect_drops(_series([90, 80, 70, 60, 58, 60, 70])) == []        # minimul 58 nu e frica
+
+
+def test_drop_reasons_adds_headlines_for_unexplained_drops():
+    pts = _series([60, 62, 70, 66, 55, 40, 30, 28, 29, 35, 50, 55])
+    calls = []
+
+    def fake(start, end):
+        calls.append((start, end))
+        return [("Stocks tumble on test news", "https://example.com/1")]
+    out = ms.drop_reasons(pts, "EN", headlines=fake)
+    auto = [r for r in out if r["auto"]]
+    assert calls == [(date(2027, 1, 3), date(2027, 1, 8))]
+    assert len(auto) == 1 and "Stocks tumble on test news" in auto[0]["hover"]
+    assert len([r for r in out if not r["auto"]]) == len(me.EVENTS)
+
+
+def test_drop_reasons_skips_headlines_when_explained():
+    pts = _series([60, 62, 70, 66, 55, 40, 30, 28, 29], start=datetime(2025, 3, 28, 22))  # in fereastra aprilie 2025
+    out = ms.drop_reasons(pts, "RO", headlines=lambda s, e: pytest.fail("nu trebuie cautate titluri"))
+    assert not any(r["auto"] for r in out)
+
+
+def test_history_figure_shows_reason_in_hover_on_each_day():
+    now = datetime(2025, 4, 30, 12)
+    pts = _points(days=120, end=now)
+    reason = {"start": date(2025, 4, 1), "end": date(2025, 4, 9), "hover": "<b>Trade</b><br>Tariffs"}
+    fig = ms.history_figure(pts, "3M", now, reasons=[reason])
+    shapes = [s for s in fig.layout.shapes if s.name == "reason"]
+    assert len(shapes) == 1
+    tr = [d for d in fig.data if d.name == ms.t("fear_greed.reason")]
+    assert len(tr) == 1 and len(tr[0].x) == 9 and set(tr[0].customdata) == {"<b>Trade</b><br>Tariffs"}

@@ -1,6 +1,6 @@
 """CNN's US stock market sentiment indicator."""
 import csv
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from io import StringIO
 
 import requests
@@ -233,10 +233,12 @@ def load_sp500(start="2020-08-01"):
 SP500_COLOR = "#8e6bbf"
 
 
-def history_figure(points, choice, now, pan=False, sp500=None):
+def history_figure(points, choice, now, pan=False, sp500=None, reasons=None):
     """Graficul Plotly al istoricului: linia indicelui peste benzile zonelor, axa Y 0-100, bara verticala la hover.
     pan: graficul primeste si datele dinainte de perioada aleasa (se poate trage in timp), dar se deschide pe ea.
-    sp500: [(moment, pret)] desenat pe axa din dreapta (alte unitati decat 0-100)."""
+    sp500: [(moment, pret)] desenat pe axa din dreapta (alte unitati decat 0-100).
+    reasons: [{"start": date, "end": date, "hover": text}] scaderile explicate: zona gri pe grafic si motivul in
+    popup pentru fiecare zi din interval."""
     import plotly.graph_objects as go
     xs = [p[0] for p in points]
     start = range_start(choice, now)
@@ -249,13 +251,29 @@ def history_figure(points, choice, now, pan=False, sp500=None):
             sp500 = [p for p in sp500 if p[0] >= start]
     fig = go.Figure()
     for lo, hi, color, _r in _ZONES:
-        fig.add_hrect(y0=lo, y1=hi, fillcolor=color, opacity=0.13, line_width=0, layer="below")
+        fig.add_hrect(y0=lo, y1=hi, fillcolor=color, opacity=0.13, line_width=0, layer="below", name="zone")
     fig.add_trace(go.Scatter(
         x=[p[0] for p in points], y=[p[1] for p in points], mode="lines", name="Fear & Greed",
         line=dict(color="#4a6fa5", width=2),
         customdata=[t(f"fear_greed.{p[2]}") for p in points],
         hovertemplate="%{y:.0f} / 100 · %{customdata}<extra></extra>",
     ))
+    shown_from = min((p[0] for p in points), default=now)
+    for r in reasons or []:
+        r_start = datetime(r["start"].year, r["start"].month, r["start"].day)
+        r_end = datetime(r["end"].year, r["end"].month, r["end"].day) + timedelta(days=1)
+        if r_end < shown_from:
+            continue
+        fig.add_vrect(x0=r_start, x1=r_end, fillcolor="#7f7f7f", opacity=0.12, line_width=0, layer="below",
+                      name="reason")
+        days = [p for p in points if r_start <= p[0] < r_end]
+        if days:
+            # puncte invizibile pe linia indicelui: cu hovermode "x unified" motivul apare in popup in fiecare zi
+            fig.add_trace(go.Scatter(
+                x=[p[0] for p in days], y=[p[1] for p in days], mode="markers", name=t("fear_greed.reason"),
+                marker=dict(size=8, opacity=0, color="#7f7f7f"), showlegend=False,
+                customdata=[r["hover"]] * len(days), hovertemplate="%{customdata}<extra></extra>",
+            ))
     fig.update_layout(height=380, margin=dict(l=10, r=10, t=20, b=10), showlegend=False,
                       paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", hovermode="x unified")
     fig.update_yaxes(range=[0, 100], tickvals=[0, 25, 45, 55, 75, 100])
@@ -279,9 +297,37 @@ def history_figure(points, choice, now, pan=False, sp500=None):
     return fig
 
 
+def drop_reasons(points, lang, headlines=None):
+    """Motivele scaderilor pentru grafic si lista de sub el: explicatiile verificate (market_events.EVENTS) plus,
+    pentru scaderile mari gasite automat si neexplicate, titluri de stiri din acele zile.
+    headlines(start, end) -> [(titlu, link)]; implicit Google News (market_events.news_headlines).
+    Intoarce [{"start", "end", "hover", "text", "src", "kinds", "auto", "headlines"}], cele mai vechi primele."""
+    import textwrap
+    import market_events as me
+    headlines = headlines or me.news_headlines
+    out = []
+    for ev in me.EVENTS:
+        out.append({"start": ev["start"], "end": ev["end"], "hover": me.hover_text(ev, lang), "text": ev[lang],
+                    "src": ev["src"], "kinds": me.kinds_label(ev, lang), "auto": False, "headlines": []})
+    for peak_dt, _peak, low_dt, _low in me.detect_drops(points):
+        if me.event_for(low_dt) or me.event_for(peak_dt):
+            continue
+        start, end = peak_dt.date(), low_dt.date()
+        news = headlines(start, end)
+        if news:
+            lines = "<br>".join("• " + "<br>  ".join(textwrap.wrap(title, 60)) for title, _l in news)
+            hover = f"<b>{t('fear_greed.auto_news')}</b><br>{lines}"
+        else:
+            hover = f"<b>{t('fear_greed.auto_news')}</b><br>{t('fear_greed.no_news')}"
+        out.append({"start": start, "end": end, "hover": hover, "text": "", "src": "", "kinds": "",
+                    "auto": True, "headlines": news})
+    return sorted(out, key=lambda r: r["start"])
+
+
 def render_history_page():
     """Pagina ?page=fear_greed: termometrul de acum si graficul cu toate valorile, cu alegerea perioadei."""
     import mobile
+    from i18n import lang
     if st.button(t("dv.back"), key="fg_back"):
         st.query_params.pop("page", None)
         st.rerun()
@@ -302,9 +348,21 @@ def render_history_page():
         st.caption(t("fear_greed.sp500_missing"))
     now = datetime.now()
     pan = not mobile.compact()
-    fig = history_figure(points, choice, now, pan=pan, sp500=sp500)
+    reasons = drop_reasons(points, lang())
+    fig = history_figure(points, choice, now, pan=pan, sp500=sp500, reasons=reasons)
     mobile.plotly_chart(fig, pan=pan, width="stretch", key="fear_greed_history_chart")
+    st.caption(t("fear_greed.reasons_help"))
     start = range_start(choice, now)
+    in_range = [r for r in reasons if start is None or r["end"] >= start.date()]
+    if in_range:
+        with st.expander(t("fear_greed.drops_title", n=len(in_range))):
+            for r in reversed(in_range):  # cele mai noi sus
+                when = f"**{r['start']:%d.%m.%Y} – {r['end']:%d.%m.%Y}**"
+                if r["auto"]:
+                    links = " · ".join(f"[{title.replace('[', '(').replace(']', ')')}]({link})" for title, link in r["headlines"]) or t("fear_greed.no_news")
+                    st.markdown(f"{when} · _{t('fear_greed.auto_news')}_ {links}")
+                else:
+                    st.markdown(f"{when} · _{r['kinds']}_  \n{r['text']} [{t('fear_greed.source')}]({r['src']})")
     shown = [p for p in points if start is None or p[0] >= start] or points
     low = min(shown, key=lambda p: p[1])
     high = max(shown, key=lambda p: p[1])
