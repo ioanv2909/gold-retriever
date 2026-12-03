@@ -1,3 +1,7 @@
+## 0.4.109 — 2026-12-03
+
+- Fear & Greed guidance rewritten after testing the whole plan as a strategy (`plan_backtest.py`): keeping a 20% reserve for fear came out slightly worse than plain monthly investing (about −0.3% over 2020–2026 for the US and Europe), so the page now recommends investing monthly in full, investing extra money (a bonus) at once (it beat spreading over 3–12 months in ~60–75% of cases), splitting extra money only in extreme fear for protection, and never selling in fear. Both tests are shown on the page and recomputed from the data. The home page notices and emails no longer mention a reserve.
+
 ## 0.4.108 — 2026-12-03
 
 - Fear & Greed history: a "Proposed buying plan" section: keep investing monthly, set aside a reserve (e.g. 20% of the monthly amount) and use it in four 25% steps (first day of fear; first day of extreme fear; day 6 of extreme fear; day 16 or the exit from extreme fear), invest an unused reserve after 12 months, never sell in fear; each step with the reason from the analyses, plus where the US and European markets are in the plan right now. The home page notices and emails quote the same steps and percentages.

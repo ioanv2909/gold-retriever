@@ -593,13 +593,53 @@ def plan_status(market, fg_points, lang_now=None):
     return tl("plan.now_extreme_4", **kw)
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def _plan_tests(fg_points, prices):
+    """(testul strategiei cu rezerva, testul bonusului) pentru o piata; argumentele sunt tuple (cheie de cache)."""
+    import plan_backtest as pb
+    try:
+        bt = pb.run(list(fg_points), list(prices), reserve_share=0.2, cash_rate=0.03)
+    except Exception:
+        bt = None
+    try:
+        bonus = pb.bonus_test(list(fg_points), list(prices))
+    except Exception:
+        bonus = None
+    return bt, bonus
+
+
 def render_buy_plan(us_points, eu_points):
-    """Sectiunea de sub grafic: planul de cumparare propus si unde e acum fiecare piata in el."""
+    """Sectiunea de sub grafic: cum se folosesc termometrele (testat), cu testele recalculate din date."""
+    import pandas as pd
+    markets = ((t("fg_stats.us").split(":")[0], us_points, load_sp500()),
+               (t("fg_stats.eu").split(":")[0], eu_points, load_stoxx50()))
     with st.expander(t("plan.title")):
         st.markdown(t("plan.body"))
         st.markdown(t("plan.now_title"))
-        st.markdown("\n".join(f"- {plan_status(name, pts)}" for name, pts in
-                               ((t("fg_stats.us").split(":")[0], us_points), (t("fg_stats.eu").split(":")[0], eu_points))))
+        st.markdown("\n".join(f"- {plan_status(name, pts)}" for name, pts, _px in markets))
+        results = [(name, *_plan_tests(tuple((p[0], p[1]) for p in pts), tuple(px))) for name, pts, px in markets
+                   if pts and px]
+        if any(bt for _n, bt, _b in results):
+            st.markdown(t("plan.bt_title"))
+            for name, bt, _b in results:
+                if not bt:
+                    continue
+                d, p = bt["dca"], bt["plan"]
+                st.markdown("- " + t("plan.bt_row", market=name, months=bt["months"], a=f"{bt['first']:%m.%Y}",
+                                     b=f"{bt['last']:%m.%Y}", dca=f"{d['value']:,.0f}", dca_r=f"{d['xirr'] * 100:.2f}%",
+                                     plan=f"{p['value']:,.0f}", plan_r=f"{p['xirr'] * 100:.2f}%",
+                                     diff=f"{(p['value'] / d['value'] - 1) * 100:+.2f}%"))
+        bonus_rows = [(name, b) for name, _bt, b in results if b]
+        if bonus_rows:
+            st.markdown(t("plan.bonus_title"))
+            spreads = [s["months"] for s in bonus_rows[0][1]["spreads"]]
+            st.dataframe(pd.DataFrame([{t("plan.bonus_col_market"): name,
+                                        **{t("plan.bonus_col_spread", k=s["months"]): f"{s['lump_better'] * 100:.0f}%"
+                                           for s in b["spreads"]}} for name, b in bonus_rows]),
+                         hide_index=True, width="stretch")
+            for name, b in bonus_rows:
+                zones = ", ".join(f"{t('fear_greed.' + z['zone']).lower()} {z['lump_better'] * 100:.0f}%" for z in b["zones"])
+                st.caption(t("plan.bonus_zones", market=name, zones=zones, k=b["zones"][0]["vs"] if b["zones"] else spreads[0]))
         st.caption(t("plan.caveat"))
 
 

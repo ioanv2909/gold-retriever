@@ -546,8 +546,10 @@ def test_plan_status_follows_the_steps(vals, key):
     assert ms.plan_status("SUA", pts, "RO") == ms.t(key, _lang="RO", market="SUA", **kw)
 
 
-def test_plan_steps_add_up_and_alerts_quote_the_plan():
+def test_guidance_says_invest_monthly_and_extra_money_at_once():
     body = ms.t("plan.body", _lang="RO")
-    assert body.count("**25%**") == 4 and "**20%**" in body
-    assert "25% din rezervă" in ms.t("fg_alert.fear_step", _lang="RO")
-    assert "25% din rezervă acum" in ms.t("fg_alert.next_second", _lang="RO", day=6)
+    assert "Investiția lunară, integral" in body and "investește-i deodată" in body
+    for key in ("fg_alert.fear_step", "fg_alert.next_second", "fg_alert.next_third_short", "fg_alert.next_third_long",
+                "fg_alert.long_episode", "plan.now_fear", "plan.now_extreme_1"):
+        assert "rezervă" not in ms.t(key, _lang="RO", day=6, long=10, third=16, market="SUA", start="x")
+    assert "bani în plus" in ms.t("fg_alert.fear_step", _lang="RO")
