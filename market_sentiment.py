@@ -460,7 +460,8 @@ def load_vstoxx():
         return []
 
 
-def history_figure(points, choice, now, pan=False, sp500=None, reasons=None, vstoxx=None, vix=None, eu=None):
+def history_figure(points, choice, now, pan=False, sp500=None, reasons=None, vstoxx=None, vix=None, eu=None,
+                   show_us=True):
     """Graficul Plotly al istoricului: linia indicelui peste benzile zonelor, axa Y 0-100, bara verticala la hover.
     pan: graficul primeste si datele dinainte de perioada aleasa (se poate trage in timp), dar se deschide pe ea.
     sp500: [(moment, pret)] desenat pe axa din dreapta (alte unitati decat 0-100).
@@ -488,19 +489,21 @@ def history_figure(points, choice, now, pan=False, sp500=None, reasons=None, vst
     fig = go.Figure()
     for lo, hi, color, _r in _ZONES:
         fig.add_hrect(y0=lo, y1=hi, fillcolor=color, opacity=0.13, line_width=0, layer="below", name="zone")
-    fig.add_trace(go.Scatter(
-        x=[p[0] for p in points], y=[p[1] for p in points], mode="lines", name="Fear & Greed",
-        line=dict(color="#4a6fa5", width=2),
-        customdata=[t(f"fear_greed.{p[2]}") for p in points],
-        hovertemplate="%{y:.0f} / 100 · %{customdata}<extra></extra>",
-    ))
+    # show_us=False: fara linia CNN si fara motivele ei; points raman doar pentru axa timpului
+    if show_us:
+        fig.add_trace(go.Scatter(
+            x=[p[0] for p in points], y=[p[1] for p in points], mode="lines", name="Fear & Greed",
+            line=dict(color="#4a6fa5", width=2),
+            customdata=[t(f"fear_greed.{p[2]}") for p in points],
+            hovertemplate="%{y:.0f} / 100 · %{customdata}<extra></extra>",
+        ))
     shown_from = min((p[0] for p in points), default=now)
     for r in reasons or []:
         r_start = datetime(r["start"].year, r["start"].month, r["start"].day)
         r_end = datetime(r["end"].year, r["end"].month, r["end"].day) + timedelta(days=1)
         is_eu = r.get("host") == "eu"
         host = eu if is_eu else points
-        if r_end < shown_from or (is_eu and not eu):   # motivele europene apar doar cu linia europeana
+        if r_end < shown_from or (is_eu and not eu) or (not is_eu and not show_us):  # motive doar cu linia lor
             continue
         fig.add_vrect(x0=r_start, x1=r_end, fillcolor=EU_COLOR if is_eu else "#7f7f7f", opacity=0.08 if is_eu else 0.12,
                       line_width=0, layer="below", name="reason_eu" if is_eu else "reason")
@@ -607,6 +610,7 @@ def render_history_page():
     if st.session_state.get("fg_range") not in ranges:
         st.session_state["fg_range"] = "1Y"
     choice = mobile.period_picker(t("fear_greed.period"), list(ranges), key="fg_range", label_visibility="collapsed")
+    show_us = st.toggle(t("fear_greed.show_us"), value=True, key="fg_us")
     show_sp = st.toggle(t("fear_greed.show_sp500"), value=True, key="fg_sp500")
     show_vx = st.toggle(t("fear_greed.show_vstoxx"), value=True, key="fg_vstoxx",
                         help=t("fear_greed.vstoxx_help"))
@@ -631,11 +635,13 @@ def render_history_page():
     if eu:
         reasons = sorted(reasons + drop_reasons([(d, v, "") for d, v in eu], lang(), region="eu"),
                          key=lambda r: r["start"])
-    fig = history_figure(points, choice, now, pan=pan, sp500=sp500, reasons=reasons, vstoxx=vstoxx, vix=vix, eu=eu)
+    fig = history_figure(points, choice, now, pan=pan, sp500=sp500, reasons=reasons, vstoxx=vstoxx, vix=vix, eu=eu,
+                         show_us=show_us)
     mobile.plotly_chart(fig, pan=pan, width="stretch", key="fear_greed_history_chart")
     st.caption(t("fear_greed.reasons_help"))
     start = range_start(choice, now)
-    in_range = [r for r in reasons if start is None or r["end"] >= start.date()]
+    in_range = [r for r in reasons if (start is None or r["end"] >= start.date())
+                and (show_us or r.get("host") == "eu")]
     if in_range:
         with st.expander(t("fear_greed.drops_title", n=len(in_range))):
             for r in reversed(in_range):  # cele mai noi sus
@@ -648,11 +654,12 @@ def render_history_page():
                     if r.get("src2"):
                         src += f" · [{t('fear_greed.source')} 2]({r['src2']})"
                     st.markdown(f"{when} · _{r['kinds']}_  \n{r['text']} {src}")
-    shown = [p for p in points if start is None or p[0] >= start] or points
-    low = min(shown, key=lambda p: p[1])
-    high = max(shown, key=lambda p: p[1])
-    st.caption(t("fear_greed.history_stats", n=len(shown), a=f"{shown[0][0]:%d.%m.%Y}", b=f"{shown[-1][0]:%d.%m.%Y}",
-                 low=f"{low[1]:.0f}", low_d=f"{low[0]:%d.%m.%Y}", high=f"{high[1]:.0f}", high_d=f"{high[0]:%d.%m.%Y}"))
+    if show_us:  # statisticile sunt ale liniei CNN
+        shown = [p for p in points if start is None or p[0] >= start] or points
+        low = min(shown, key=lambda p: p[1])
+        high = max(shown, key=lambda p: p[1])
+        st.caption(t("fear_greed.history_stats", n=len(shown), a=f"{shown[0][0]:%d.%m.%Y}", b=f"{shown[-1][0]:%d.%m.%Y}",
+                     low=f"{low[1]:.0f}", low_d=f"{low[0]:%d.%m.%Y}", high=f"{high[1]:.0f}", high_d=f"{high[0]:%d.%m.%Y}"))
     if pan:
         st.caption(t("chart.pan_help"))
     st.caption(t("fear_greed.history_source", first=f"{points[0][0]:%d.%m.%Y}"))

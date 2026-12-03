@@ -158,12 +158,15 @@ def test_history_page_renders_chart_and_period_picker(monkeypatch):
     at = AppTest.from_function(_page_app).run(timeout=30)
     assert not at.exception
     assert at.radio[0].value == "1Y" and "Max" in at.radio[0].options
-    assert [tg.value for tg in at.toggle] == [True, True, True, True]  # S&P 500, VSTOXX, Europa si VIX implicit
+    assert [tg.value for tg in at.toggle] == [True] * 5                 # SUA, S&P 500, VSTOXX, Europa, VIX implicit
+    assert at.toggle[0].label == ms.t("fear_greed.show_us")
     at.radio[0].set_value("Max").run(timeout=30)
     assert not at.exception and at.radio[0].value == "Max"
     assert any(c.value.startswith("401 ") for c in at.caption)  # pe Max: toate cele 401 valori
-    at.toggle[0].set_value(False).run(timeout=30)
+    at.toggle[1].set_value(False).run(timeout=30)                      # fara S&P 500
     assert not at.exception
+    at.toggle[0].set_value(False).run(timeout=30)                      # fara linia CNN
+    assert not at.exception and not any(c.value.startswith("401 ") for c in at.caption)
     assert at.expander and "(" in at.expander[0].label          # lista scaderilor cu motivele lor
 
 
@@ -402,3 +405,16 @@ def test_eu_reasons_sit_on_the_eu_line_only_when_it_is_shown():
     assert len([s for s in fig.layout.shapes if s.name == "reason_eu"]) == 1
     tr = [d for d in fig.data if d.name == ms.t("eu_fg.reason")]
     assert len(tr) == 1 and list(tr[0].y) == [p[1] for p in eu_pts if datetime(2025, 4, 1) <= p[0] < datetime(2025, 4, 10)]
+
+
+def test_history_figure_without_us_line():
+    now = datetime(2025, 4, 30, 12)
+    pts = _points(days=120, end=now)
+    eu_pts = [(p[0], p[1] / 2) for p in pts]
+    us_reason = {"start": date(2025, 4, 1), "end": date(2025, 4, 9), "hover": "US"}
+    eu_reason = {"start": date(2025, 4, 1), "end": date(2025, 4, 9), "hover": "EU", "host": "eu"}
+    fig = ms.history_figure(pts, "3M", now, reasons=[us_reason, eu_reason], eu=eu_pts, show_us=False)
+    names = [d.name for d in fig.data]
+    assert "Fear & Greed" not in names and ms.t("eu_fg.line") in names
+    assert not [s for s in fig.layout.shapes if s.name == "reason"] and [s for s in fig.layout.shapes if s.name == "reason_eu"]
+    assert fig.layout.xaxis.range[1] == now                                   # axa timpului ramane

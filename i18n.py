@@ -42,6 +42,7 @@ _T = {
     },
     "fear_greed.vstoxx_missing": {"RO": "Datele VSTOXX nu se pot aduce acum de la STOXX.",
                                   "EN": "VSTOXX data cannot be fetched from STOXX right now."},
+    "fear_greed.show_us": {"RO": "Fear & Greed SUA (CNN)", "EN": "Fear & Greed US (CNN)"},
     "fear_greed.show_vix": {"RO": "VIX: volatilitatea bursei americane (aceeași axă 0–100)",
                             "EN": "VIX: US market volatility (same 0–100 axis)"},
     "fear_greed.vix_help": {
