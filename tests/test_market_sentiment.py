@@ -418,3 +418,14 @@ def test_history_figure_without_us_line():
     assert "Fear & Greed" not in names and ms.t("eu_fg.line") in names
     assert not [s for s in fig.layout.shapes if s.name == "reason"] and [s for s in fig.layout.shapes if s.name == "reason_eu"]
     assert fig.layout.xaxis.range[1] == now                                   # axa timpului ramane
+
+
+def test_toggle_colors_match_the_chart_lines():
+    css = ms.toggle_colors_css()
+    for key, color in (("fg_us", ms.US_COLOR), ("fg_sp500", ms.SP500_COLOR), ("fg_vstoxx", ms.VSTOXX_COLOR),
+                       ("fg_eu", ms.EU_COLOR), ("fg_vix", ms.VIX_COLOR)):
+        assert f".st-key-{key} [data-testid=\"stWidgetLabel\"] p {{ color: {color}" in css
+        assert f".st-key-{key} label[data-testid=\"stCheckbox\"][data-selected]" in css
+    assert len({ms.US_COLOR, ms.SP500_COLOR, ms.VSTOXX_COLOR, ms.EU_COLOR, ms.VIX_COLOR}) == 5   # culori diferite
+    fig = ms.history_figure(_points(), "1Y", datetime(2026, 12, 3, 12))
+    assert fig.data[0].line.color == ms.US_COLOR

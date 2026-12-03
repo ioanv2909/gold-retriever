@@ -1,3 +1,7 @@
+## 0.4.100 — 2026-12-03
+
+- Fear & Greed history: each switch takes the color of its line (colored text, a short line before it as in the legend, and the switch track when on).
+
 ## 0.4.99 — 2026-12-03
 
 - Fear & Greed history: a switch for the US (CNN) line too; turning it off also hides its gray areas, reasons and period stats.

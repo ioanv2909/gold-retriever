@@ -426,6 +426,7 @@ def load_vix(start="2020-08-01"):
     return _yahoo_daily("^VIX", start)
 
 
+US_COLOR = "#4a6fa5"
 SP500_COLOR = "#8e6bbf"
 VSTOXX_COLOR = "#e08a00"
 VIX_COLOR = "#c2185b"
@@ -493,7 +494,7 @@ def history_figure(points, choice, now, pan=False, sp500=None, reasons=None, vst
     if show_us:
         fig.add_trace(go.Scatter(
             x=[p[0] for p in points], y=[p[1] for p in points], mode="lines", name="Fear & Greed",
-            line=dict(color="#4a6fa5", width=2),
+            line=dict(color=US_COLOR, width=2),
             customdata=[t(f"fear_greed.{p[2]}") for p in points],
             hovertemplate="%{y:.0f} / 100 · %{customdata}<extra></extra>",
         ))
@@ -592,6 +593,24 @@ def drop_reasons(points, lang, headlines=None, region="us"):
     return sorted(out, key=lambda r: r["start"])
 
 
+def toggle_colors_css():
+    """CSS: fiecare comutator al graficului are culoarea liniei lui (textul, o liniuta ca in legenda si sina
+    comutatorului cand e pornit). Streamlit pune pe container clasa st-key-<cheie>; in 1.66 comutatorul e un
+    <label data-testid="stCheckbox"> care primeste data-selected cand e pornit, iar primul div din el e sina.
+    Daca structura se schimba intr-o versiune noua, raman cel putin textul si liniuta colorate."""
+    colors = {"fg_us": US_COLOR, "fg_sp500": SP500_COLOR, "fg_vstoxx": VSTOXX_COLOR, "fg_eu": EU_COLOR,
+              "fg_vix": VIX_COLOR}
+    rules = []
+    for key, c in colors.items():
+        k = f".st-key-{key}"
+        rules.append(f'{k} [data-testid="stWidgetLabel"] p {{ color: {c}; font-weight: 600; }}')
+        rules.append(f'{k} [data-testid="stWidgetLabel"] p::before {{ content: ""; display: inline-block; width: 1.1em; '
+                     f'height: 3px; border-radius: 2px; background: {c}; margin-right: .45em; vertical-align: middle; }}')
+        rules.append(f'{k} label[data-testid="stCheckbox"][data-selected] > div > div:first-child '
+                     f'{{ background-color: {c} !important; }}')
+    return "<style>\n" + "\n".join(rules) + "\n</style>"
+
+
 def render_history_page():
     """Pagina ?page=fear_greed: termometrul de acum si graficul cu toate valorile, cu alegerea perioadei."""
     import mobile
@@ -610,6 +629,7 @@ def render_history_page():
     if st.session_state.get("fg_range") not in ranges:
         st.session_state["fg_range"] = "1Y"
     choice = mobile.period_picker(t("fear_greed.period"), list(ranges), key="fg_range", label_visibility="collapsed")
+    st.markdown(toggle_colors_css(), unsafe_allow_html=True)
     show_us = st.toggle(t("fear_greed.show_us"), value=True, key="fg_us")
     show_sp = st.toggle(t("fear_greed.show_sp500"), value=True, key="fg_sp500")
     show_vx = st.toggle(t("fear_greed.show_vstoxx"), value=True, key="fg_vstoxx",
