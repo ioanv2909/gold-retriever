@@ -50,7 +50,7 @@ def test_check_and_notify_sends_once_per_level(mail):
     prefs, sent = mail
     assert sa.check_and_notify("ana", alerts=[_alert("us", "fear")]) == 1
     event, subject, body, kw = sent[0]
-    assert event == "sentiment" and subject == "Bursa americană a intrat în zona de frică" and kw["to"] == ["ana@example.com"]
+    assert event == "sentiment" and subject == "Bursa americană este în zona de frică" and kw["to"] == ["ana@example.com"]
     assert "**" not in body and "GoldRetriever" in body
     assert sa.check_and_notify("ana", alerts=[_alert("us", "fear")]) == 0
     assert sa.check_and_notify("ana", alerts=[_alert("us", "extreme")]) == 1

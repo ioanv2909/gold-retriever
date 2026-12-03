@@ -1,3 +1,7 @@
+## 0.4.107 — 2026-12-03
+
+- Fear & Greed notices and emails: "is in fear" instead of "has entered fear", since a notice can come many days into an episode (for example the first check after the update).
+
 ## 0.4.106 — 2026-12-03
 
 - Fear & Greed notices also for entering fear (below 45), not only extreme fear: the fear notice gives the history of fear episodes (frequency, length, timing of the low, how close the first day was to it) without the tranche advice, which did not help in fear episodes.

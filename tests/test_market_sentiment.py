@@ -529,6 +529,6 @@ def test_fear_level_alert_has_history_but_no_tranches():
     fg = [(start + timedelta(days=i), v) for i, v in enumerate(vals)]
     px = [(start + timedelta(days=i), 100.0 + (i % 50)) for i in range(len(vals))]
     level, text, cur = ms.fear_alert("eu", fg, px, [], "EN")
-    assert level == "fear" and "European markets have entered fear" in text and "day 4" in text
+    assert level == "fear" and "European markets are in fear" in text and "day 4 of fear" in text
     assert ms.t("fg_alert.fear_step", _lang="EN") in text and "tranche 1" not in text
     assert cur["fear_start"] == cur["start"]
