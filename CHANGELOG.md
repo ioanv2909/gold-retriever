@@ -1,3 +1,8 @@
+## 0.4.97 — 2026-12-03
+
+- New: an estimated European Fear & Greed index (`eu_sentiment.py`). There is no official one, so it follows CNN's recipe with 6 public inputs for the Euro Stoxx 50 (momentum, 52-week highs vs lows of its 50 stocks, volume breadth, euro high-yield vs Bunds, VSTOXX vs its average, stocks vs Bunds), each scored as its percentile over the past year. The same method on US data tracks CNN with a 0.86 correlation (2020-09 – 2026-12). It is computed in the background every 6 hours into a shared file.
+- Home page: four gauges in a 2×2 grid (Fear & Greed US and Europe, VIX and VSTOXX); the Fear & Greed history chart gets a "Fear & Greed Europe (estimated)" line with its own switch.
+
 ## 0.4.96 — 2026-12-03
 
 - Home page: a VIX gauge (US volatility, same zones as VSTOXX) next to the Fear & Greed and VSTOXX gauges; the history page shows all three.

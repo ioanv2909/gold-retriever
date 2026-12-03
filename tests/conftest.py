@@ -220,3 +220,10 @@ def _isolated_pension(tmp_path, monkeypatch):
     """Setarile de pensie se scriu in data/users/<nume>/; in teste merg intr-un director temporar."""
     import pension
     monkeypatch.setattr(pension, "PENSION_FILE", str(tmp_path / "pension.json"))
+
+
+@pytest.fixture(autouse=True)
+def _isolated_eu_sentiment(tmp_path, monkeypatch):
+    """Fear & Greed European se scrie in data/; in teste merge intr-un director temporar."""
+    import eu_sentiment
+    monkeypatch.setattr(eu_sentiment, "EU_FG_FILE", str(tmp_path / "eu_fear_greed.json"))

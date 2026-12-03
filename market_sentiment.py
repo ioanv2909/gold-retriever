@@ -303,18 +303,86 @@ def render_vix_gauge(link=True):
     st.html(vix_gauge_html(value, day, link=link))
 
 
-def render_market_gauges(link=True):
-    """Fear & Greed, VSTOXX si VIX alaturi (pe telefon unul sub altul); link: clic -> pagina cu istoricul."""
-    import mobile
-    gauges = (lambda: render_fear_and_greed(link=link), lambda: render_vstoxx_gauge(link=link),
-              lambda: render_vix_gauge(link=link))
-    if mobile.compact():
-        for g in gauges:
-            g()
+def rating_for(score):
+    """Zona Fear & Greed (aceleasi praguri ca CNN) pentru o valoare 0-100."""
+    for lo, hi, _c, rating in _ZONES:
+        if score < hi:
+            return rating
+    return "extreme greed"
+
+
+EU_COLOR = "#00897b"
+
+
+def eu_gauge_html(score, day, link=True):
+    """Termometrul Fear & Greed European estimat (acelasi aspect ca cel CNN)."""
+    sentiment = t(f"fear_greed.{rating_for(score)}")
+    footer_right = t("eu_fg.as_of", date=f"{day:%d.%m.%Y}")
+    open_tag = close_tag = ""
+    if link:
+        open_tag = (f'<a class="gr-fear-greed-open" href="?page={HISTORY_PAGE}" target="_self" '
+                    f'title="{t("fear_greed.open_history")}">')
+        close_tag = "</a>"
+        footer_right += f" · {t('fear_greed.history_link')}"
+    gradient = ", ".join(f"{c} {lo}% {hi}%" for lo, hi, c, _r in _ZONES)
+    return f"""
+        <style>
+          .gr-eu-fg {{ box-sizing: border-box; max-width: 30rem; padding: .75rem 1rem; margin-bottom: .25rem;
+                       border: 1px solid color-mix(in srgb, currentColor 20%, transparent); border-radius: .75rem; }}
+          .gr-eu-fg-header, .gr-eu-fg-footer {{ display: flex; justify-content: space-between; align-items: baseline;
+                                                flex-wrap: wrap; gap: .25rem .75rem; }}
+          .gr-eu-fg-header span:first-child {{ font-weight: 600; }}
+          .gr-eu-fg-score {{ font-size: 1.35rem; font-weight: 700; line-height: 1; }}
+          .gr-eu-fg-score small {{ font-size: .8rem; font-weight: 500; }}
+          .gr-eu-fg-track {{ position: relative; height: .55rem; margin: .7rem .25rem .5rem; border-radius: .35rem;
+                             background: linear-gradient(to right, {gradient}); }}
+          .gr-eu-fg-marker {{ position: absolute; top: 50%; width: .85rem; height: .85rem; border: 2px solid currentColor;
+                              border-radius: 50%; background: var(--st-background-color, var(--background-color, #fff));
+                              transform: translate(-50%, -50%); }}
+          .gr-eu-fg-footer {{ font-size: .8rem; }}
+          a.gr-fear-greed-open {{ display: block; color: inherit; text-decoration: none; border-radius: .5rem; }}
+          a.gr-fear-greed-open:hover .gr-eu-fg-footer span:last-child {{ text-decoration: underline; }}
+        </style>
+        <div class="gr-eu-fg">
+          <div class="gr-eu-fg-header">
+            <span title="{t('eu_fg.help')}">Fear &amp; Greed {t('eu_fg.europe')} <small>({t('eu_fg.estimated')})</small></span>
+            <span class="gr-eu-fg-score">{score:.0f}<small> / 100</small></span>
+          </div>
+          {open_tag}
+          <div class="gr-eu-fg-track" aria-hidden="true"><span class="gr-eu-fg-marker" style="left: {score:.2f}%"></span></div>
+          <div class="gr-eu-fg-footer"><strong>{sentiment}</strong><span>{footer_right}</span></div>
+          {close_tag}
+        </div>
+    """
+
+
+def render_eu_gauge(link=True):
+    """Termometrul Fear & Greed European (ultimul calcul din eu_sentiment). Calculul il porneste schedulerul de
+    fundal (background.py), nu pagina: 54 de descarcari nu au ce cauta in randarea unei pagini."""
+    import eu_sentiment
+    hist = eu_sentiment.history()
+    if not hist:
+        st.caption(f"Fear & Greed {t('eu_fg.europe')} · {t('eu_fg.computing')}")
         return
-    for col, g in zip(st.columns(3), gauges):
-        with col:
-            g()
+    day, score = hist[-1]
+    st.html(eu_gauge_html(score, day, link=link))
+
+
+def render_market_gauges(link=True):
+    """Fear & Greed SUA si Europa pe primul rand, VIX si VSTOXX pe al doilea (pe telefon unul sub altul);
+    link: clic -> pagina cu istoricul."""
+    import mobile
+    rows = ((lambda: render_fear_and_greed(link=link), lambda: render_eu_gauge(link=link)),
+            (lambda: render_vix_gauge(link=link), lambda: render_vstoxx_gauge(link=link)))
+    if mobile.compact():
+        for row in rows:
+            for g in row:
+                g()
+        return
+    for row in rows:
+        for col, g in zip(st.columns(2), row):
+            with col:
+                g()
 
 
 _ZONES = ((0, 25, "#db555c", "extreme fear"), (25, 45, "#e88b55", "fear"), (45, 55, "#e3bd58", "neutral"),
@@ -392,7 +460,7 @@ def load_vstoxx():
         return []
 
 
-def history_figure(points, choice, now, pan=False, sp500=None, reasons=None, vstoxx=None, vix=None):
+def history_figure(points, choice, now, pan=False, sp500=None, reasons=None, vstoxx=None, vix=None, eu=None):
     """Graficul Plotly al istoricului: linia indicelui peste benzile zonelor, axa Y 0-100, bara verticala la hover.
     pan: graficul primeste si datele dinainte de perioada aleasa (se poate trage in timp), dar se deschide pe ea.
     sp500: [(moment, pret)] desenat pe axa din dreapta (alte unitati decat 0-100).
@@ -415,6 +483,8 @@ def history_figure(points, choice, now, pan=False, sp500=None, reasons=None, vst
             vstoxx = [p for p in vstoxx if p[0] >= start]
         if vix:
             vix = [p for p in vix if p[0] >= start]
+        if eu:
+            eu = [p for p in eu if p[0] >= start]
     fig = go.Figure()
     for lo, hi, color, _r in _ZONES:
         fig.add_hrect(y0=lo, y1=hi, fillcolor=color, opacity=0.13, line_width=0, layer="below", name="zone")
@@ -448,6 +518,11 @@ def history_figure(points, choice, now, pan=False, sp500=None, reasons=None, vst
     fig.update_yaxes(range=[0, 100], tickvals=[0, 25, 45, 55, 75, 100])
     legend = dict(showlegend=True, legend=dict(orientation="h", yanchor="bottom", y=1.01, x=0, itemclick=False,
                                                itemdoubleclick=False), margin=dict(l=10, r=10, t=40, b=10))
+    if eu:
+        fig.add_trace(go.Scatter(
+            x=[p[0] for p in eu], y=[p[1] for p in eu], mode="lines", name=t("eu_fg.line"),
+            line=dict(color=EU_COLOR, width=2), hovertemplate="%{y:.0f} / 100<extra></extra>",
+        ))
     for name, series, color in (("VSTOXX", vstoxx, VSTOXX_COLOR), ("VIX", vix, VIX_COLOR)):
         if series:
             fig.add_trace(go.Scatter(
@@ -525,6 +600,11 @@ def render_history_page():
     vstoxx = load_vstoxx() if show_vx else None
     if show_vx and not vstoxx:
         st.caption(t("fear_greed.vstoxx_missing"))
+    show_eu = st.toggle(t("eu_fg.show"), value=True, key="fg_eu", help=t("eu_fg.help"))
+    import eu_sentiment
+    eu = eu_sentiment.history() if show_eu else None
+    if show_eu and not eu:
+        st.caption(t("eu_fg.computing"))
     show_vix = st.toggle(t("fear_greed.show_vix"), value=True, key="fg_vix", help=t("fear_greed.vix_help"))
     vix = load_vix() if show_vix else None
     if show_vix and not vix:
@@ -535,7 +615,7 @@ def render_history_page():
     now = datetime.now()
     pan = not mobile.compact()
     reasons = drop_reasons(points, lang())
-    fig = history_figure(points, choice, now, pan=pan, sp500=sp500, reasons=reasons, vstoxx=vstoxx, vix=vix)
+    fig = history_figure(points, choice, now, pan=pan, sp500=sp500, reasons=reasons, vstoxx=vstoxx, vix=vix, eu=eu)
     mobile.plotly_chart(fig, pan=pan, width="stretch", key="fear_greed_history_chart")
     st.caption(t("fear_greed.reasons_help"))
     start = range_start(choice, now)

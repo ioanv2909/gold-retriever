@@ -457,7 +457,7 @@ def _start_scheduler(user=None):
     def run_loop():
         last_core = last_div = last_rat = last_q = last_m = last_w = last_j = last_x = last_h = 0.0
         last_hc = last_ev = last_evn = last_pa = last_ex = last_st = last_sym = last_wp = last_wr = 0.0
-        last_pace = last_logo = 0.0
+        last_pace = last_logo = last_eu = 0.0
         while True:
             if user and not users_mod.exists(user):
                 # contul a fost sters sau redenumit: fara ciclu orfan care sa scrie in data/users/<vechiul nume>/
@@ -580,6 +580,14 @@ def _start_scheduler(user=None):
                 except Exception as e:
                     print(f"[position_alerts] {e}", flush=True)
 
+            if (time.time() - last_eu) >= 3600:
+                # Fear & Greed European estimat: fisier comun, recalculat cel mult o data la 6 ore (verifica singur)
+                last_eu = time.time()
+                try:
+                    import eu_sentiment
+                    eu_sentiment.start_refresh_background()
+                except Exception as e:
+                    print(f"[job_failed] eu_fear_greed start: {type(e).__name__}: {e}", flush=True)
             if (time.time() - last_h) >= 300:
                 try:
                     record_multi_point()

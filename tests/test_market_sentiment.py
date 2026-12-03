@@ -144,12 +144,21 @@ def _page_app():
     m.render_history_page()
 
 
-def test_history_page_renders_chart_and_period_picker():
+def _fake_eu(monkeypatch, points):
+    """Indicele european fara calcul real si fara retea (monkeypatch le pune la loc dupa test)."""
+    import eu_sentiment
+    monkeypatch.setattr(eu_sentiment, "history", lambda: points)
+    monkeypatch.setattr(eu_sentiment, "start_refresh_background", lambda: False)
+
+
+def test_history_page_renders_chart_and_period_picker(monkeypatch):
     from streamlit.testing.v1 import AppTest
+    end = datetime(2026, 12, 2, 23, 0)
+    _fake_eu(monkeypatch, [(end - timedelta(days=400 - i), float(30 + i % 40)) for i in range(401)])
     at = AppTest.from_function(_page_app).run(timeout=30)
     assert not at.exception
     assert at.radio[0].value == "1Y" and "Max" in at.radio[0].options
-    assert [tg.value for tg in at.toggle] == [True, True, True]  # S&P 500, VSTOXX si VIX afisate implicit
+    assert [tg.value for tg in at.toggle] == [True, True, True, True]  # S&P 500, VSTOXX, Europa si VIX implicit
     at.radio[0].set_value("Max").run(timeout=30)
     assert not at.exception and at.radio[0].value == "Max"
     assert any(c.value.startswith("401 ") for c in at.caption)  # pe Max: toate cele 401 valori
@@ -318,14 +327,41 @@ def test_main_page_shows_both_gauges(monkeypatch):
     from streamlit.testing.v1 import AppTest
     SHOWN_HTML.clear()
     monkeypatch.setattr(ms.st, "html", lambda body, **kw: SHOWN_HTML.append(body))
+    _fake_eu(monkeypatch, [(datetime(2026, 12, 2), 31.7), (datetime(2026, 12, 3), 35.1)])
     at = AppTest.from_function(_main_gauges_app).run(timeout=30)
     assert not at.exception
     assert any("Fear &amp; Greed" in h for h in SHOWN_HTML) and any("VSTOXX" in h and "17.4" in h for h in SHOWN_HTML)
     vix = [h for h in SHOWN_HTML if ">VIX · " in h]
     assert len(vix) == 1 and "19.0" in vix[0] and "03.12.2026" in vix[0] and "cboe.com" in vix[0]
-    assert all('href="?page=fear_greed"' in h for h in SHOWN_HTML)          # toate trei deschid istoricul
+    assert all('href="?page=fear_greed"' in h for h in SHOWN_HTML)          # toate deschid istoricul
+    eu_html = [h for h in SHOWN_HTML if "gr-eu-fg" in h]
+    assert len(eu_html) == 1 and ">35<" in eu_html[0] and "03.12.2026" in eu_html[0] and len(SHOWN_HTML) == 4
 
 
 def test_legend_stays_visible_with_a_single_line():
     fig = ms.history_figure(_points(), "1Y", datetime(2026, 12, 3, 12))
     assert len(fig.data) == 1 and fig.layout.showlegend is True and fig.data[0].name == "Fear & Greed"
+
+
+@pytest.mark.parametrize("score,rating", [(3, "extreme fear"), (35, "fear"), (50, "neutral"), (60, "greed"), (90, "extreme greed")])
+def test_rating_for_uses_cnn_thresholds(score, rating):
+    assert ms.rating_for(score) == rating
+
+
+def test_history_figure_eu_line():
+    now = datetime(2026, 12, 3, 12)
+    eu_pts = [(now - timedelta(days=300 - i), float(20 + i % 50)) for i in range(301)]
+    fig = ms.history_figure(_points(), "1Y", now, eu=eu_pts)
+    tr = [d for d in fig.data if d.name == ms.t("eu_fg.line")]
+    assert len(tr) == 1 and tr[0].line.color == ms.EU_COLOR
+
+
+def test_eu_gauge_without_data_only_says_it_is_computing(monkeypatch):
+    import eu_sentiment
+    shown = []
+    monkeypatch.setattr(eu_sentiment, "history", lambda: [])
+    monkeypatch.setattr(eu_sentiment, "start_refresh_background",
+                        lambda: pytest.fail("pagina nu porneste calculul; il porneste schedulerul de fundal"))
+    monkeypatch.setattr(ms.st, "caption", lambda text, **kw: shown.append(text))
+    ms.render_eu_gauge()
+    assert len(shown) == 1 and ms.t("eu_fg.computing") in shown[0]
