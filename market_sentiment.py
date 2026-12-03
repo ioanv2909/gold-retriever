@@ -651,22 +651,23 @@ def render_history_page():
         st.session_state["fg_range"] = "1Y"
     choice = mobile.period_picker(t("fear_greed.period"), list(ranges), key="fg_range", label_visibility="collapsed")
     st.markdown(toggle_colors_css(), unsafe_allow_html=True)
+    # ordinea comutatoarelor: SUA (Fear & Greed, VIX), apoi Europa (Fear & Greed, VSTOXX), apoi S&P 500
     show_us = st.toggle(t("fear_greed.show_us"), value=True, key="fg_us")
-    show_sp = st.toggle(t("fear_greed.show_sp500"), value=True, key="fg_sp500")
-    show_vx = st.toggle(t("fear_greed.show_vstoxx"), value=True, key="fg_vstoxx",
-                        help=t("fear_greed.vstoxx_help"))
-    vstoxx = load_vstoxx() if show_vx else None
-    if show_vx and not vstoxx:
-        st.caption(t("fear_greed.vstoxx_missing"))
+    show_vix = st.toggle(t("fear_greed.show_vix"), value=True, key="fg_vix", help=t("fear_greed.vix_help"))
+    vix = load_vix() if show_vix else None
+    if show_vix and not vix:
+        st.caption(t("fear_greed.vix_missing"))
     show_eu = st.toggle(t("eu_fg.show"), value=True, key="fg_eu", help=t("eu_fg.help"))
     import eu_sentiment
     eu = eu_sentiment.history() if show_eu else None
     if show_eu and not eu:
         st.caption(t("eu_fg.computing"))
-    show_vix = st.toggle(t("fear_greed.show_vix"), value=True, key="fg_vix", help=t("fear_greed.vix_help"))
-    vix = load_vix() if show_vix else None
-    if show_vix and not vix:
-        st.caption(t("fear_greed.vix_missing"))
+    show_vx = st.toggle(t("fear_greed.show_vstoxx"), value=True, key="fg_vstoxx",
+                        help=t("fear_greed.vstoxx_help"))
+    vstoxx = load_vstoxx() if show_vx else None
+    if show_vx and not vstoxx:
+        st.caption(t("fear_greed.vstoxx_missing"))
+    show_sp = st.toggle(t("fear_greed.show_sp500"), value=True, key="fg_sp500")
     sp500 = load_sp500() if show_sp else None
     if show_sp and not sp500:
         st.caption(t("fear_greed.sp500_missing"))

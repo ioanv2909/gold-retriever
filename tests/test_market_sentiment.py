@@ -159,11 +159,12 @@ def test_history_page_renders_chart_and_period_picker(monkeypatch):
     assert not at.exception
     assert at.radio[0].value == "1Y" and "Max" in at.radio[0].options
     assert [tg.value for tg in at.toggle] == [True] * 5                 # SUA, S&P 500, VSTOXX, Europa, VIX implicit
-    assert at.toggle[0].label == ms.t("fear_greed.show_us")
+    assert [tg.label for tg in at.toggle] == [ms.t(k) for k in ("fear_greed.show_us", "fear_greed.show_vix", "eu_fg.show",
+                                                               "fear_greed.show_vstoxx", "fear_greed.show_sp500")]
     at.radio[0].set_value("Max").run(timeout=30)
     assert not at.exception and at.radio[0].value == "Max"
     assert any(c.value.startswith("401 ") for c in at.caption)  # pe Max: toate cele 401 valori
-    at.toggle[1].set_value(False).run(timeout=30)                      # fara S&P 500
+    at.toggle[4].set_value(False).run(timeout=30)                      # fara S&P 500
     assert not at.exception
     at.toggle[0].set_value(False).run(timeout=30)                      # fara linia CNN
     assert not at.exception and not any(c.value.startswith("401 ") for c in at.caption)

@@ -1,3 +1,7 @@
+## 0.4.102 — 2026-12-03
+
+- Fear & Greed history: switches in the order Fear & Greed US, VIX, Fear & Greed Europe, VSTOXX, S&P 500.
+
 ## 0.4.101 — 2026-12-03
 
 - Fear & Greed history: the "Major drops and their reasons" list showed a global reason twice when the European line was on (once per line); it is now listed once, marked "US and Europe".
