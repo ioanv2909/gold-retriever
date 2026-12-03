@@ -429,3 +429,19 @@ def test_toggle_colors_match_the_chart_lines():
     assert len({ms.US_COLOR, ms.SP500_COLOR, ms.VSTOXX_COLOR, ms.EU_COLOR, ms.VIX_COLOR}) == 5   # culori diferite
     fig = ms.history_figure(_points(), "1Y", datetime(2026, 12, 3, 12))
     assert fig.data[0].line.color == ms.US_COLOR
+
+
+def test_unique_reasons_lists_a_global_reason_once():
+    us = ms.drop_reasons(_series([45, 44, 40, 30, 20, 10, 5, 4, 8, 15, 30], start=datetime(2022, 2, 18, 22)), "RO",
+                         headlines=lambda s, e: [])
+    eu_part = ms.drop_reasons([(d, v, "") for d, v, _r in _series([45, 44, 40, 30, 20, 10, 5, 4, 8, 15, 30],
+                                                                       start=datetime(2022, 2, 18, 22))],
+                              "RO", headlines=lambda s, e: [], region="eu")
+    both = sorted(us + eu_part, key=lambda r: r["start"])
+    out = ms.unique_reasons(both, "RO")
+    ukraine = [r for r in out if r["text"].startswith("Invazia Rusiei")]
+    assert len(ukraine) == 1 and ukraine[0]["kinds"].endswith("(SUA și Europa)")
+    assert len(out) == len({(r["start"], r["end"], r["src"]) for r in both})
+    assert all(not r["kinds"].endswith(")") for r in out if r["kinds"].startswith("Europa:"))   # EVENTS_EU neschimbate
+    only_eu = ms.unique_reasons([r for r in eu_part if r["text"].startswith("Invazia Rusiei")], "RO")
+    assert only_eu[0]["kinds"].endswith("(Europa)")

@@ -593,6 +593,27 @@ def drop_reasons(points, lang, headlines=None, region="us"):
     return sorted(out, key=lambda r: r["start"])
 
 
+def unique_reasons(reasons, lang):
+    """Lista de sub grafic: fiecare motiv o singura data. Pe grafic, un motiv global (din EVENTS) poate aparea de doua
+    ori (pe linia CNN si pe linia europeana); aici se arata o data, cu "SUA si Europa" cand a afectat ambele, sau cu
+    "Europa" cand se vede doar pe linia europeana. Ordinea ramane cea primita."""
+    groups = {}
+    for r in reasons:
+        key = (r["start"], r["end"], r.get("src") or tuple(h[0] for h in r.get("headlines") or []))
+        groups.setdefault(key, []).append(r)
+    out = []
+    for items in groups.values():
+        r = dict(items[0])
+        hosts = {i.get("host", "us") for i in items}
+        if not r["auto"] and not r["kinds"].startswith(t("eu_fg.europe")):   # motivele EVENTS_EU au deja "Europa:"
+            if hosts == {"us", "eu"}:
+                r["kinds"] = f"{r['kinds']} ({t('fear_greed.both_regions')})"
+            elif hosts == {"eu"}:
+                r["kinds"] = f"{r['kinds']} ({t('eu_fg.europe')})"
+        out.append(r)
+    return out
+
+
 def toggle_colors_css():
     """CSS: fiecare comutator al graficului are culoarea liniei lui (textul, o liniuta ca in legenda si sina
     comutatorului cand e pornit). Streamlit pune pe container clasa st-key-<cheie>; in 1.66 comutatorul e un
@@ -660,8 +681,8 @@ def render_history_page():
     mobile.plotly_chart(fig, pan=pan, width="stretch", key="fear_greed_history_chart")
     st.caption(t("fear_greed.reasons_help"))
     start = range_start(choice, now)
-    in_range = [r for r in reasons if (start is None or r["end"] >= start.date())
-                and (show_us or r.get("host") == "eu")]
+    in_range = unique_reasons([r for r in reasons if (start is None or r["end"] >= start.date())
+                               and (show_us or r.get("host") == "eu")], lang())
     if in_range:
         with st.expander(t("fear_greed.drops_title", n=len(in_range))):
             for r in reversed(in_range):  # cele mai noi sus

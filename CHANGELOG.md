@@ -1,3 +1,7 @@
+## 0.4.101 — 2026-12-03
+
+- Fear & Greed history: the "Major drops and their reasons" list showed a global reason twice when the European line was on (once per line); it is now listed once, marked "US and Europe".
+
 ## 0.4.100 — 2026-12-03
 
 - Fear & Greed history: each switch takes the color of its line (colored text, a short line before it as in the legend, and the switch track when on).
