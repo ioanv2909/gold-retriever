@@ -1,3 +1,7 @@
+## 0.4.111 — 2026-12-03
+
+- The container log can go to a network syslog server instead of the local json-file: set `logging: driver: syslog` (with `syslog-address` and `tag: gold-retriever`) in the git-ignored `docker-compose.override.yml`, so errors (failed jobs, tracebacks, API and network errors) show up next to the other devices' logs. `docker logs` still works through the local Docker cache; the full daily log stays in data/logs/. Documented in CLAUDE.md.
+
 ## 0.4.110 — 2026-12-03
 
 - Dividends refresh: a network error (DNS, connection, timeout) on one position is retried twice (after 5 and 15 seconds) instead of failing at once, and a position that still fails keeps its dividends from the previous run instead of dropping out of the data. One short network glitch among dozens of requests used to mark the whole run as failed and, after three runs, send the "refresh failed" email.

@@ -63,3 +63,5 @@ Later: position logos in the holdings table (v0.4.55).
 - `rm` on `data/` is blocked by the Claude Code permission settings even when the user approves; do not
   work around it (no Python `os.remove`), ask the user to run it on the host.
 - External HTTP calls need a timeout (the justETF library has none; `exposure._TimeoutSession` adds it).
+
+- Container log to syslog: the git-ignored `docker-compose.override.yml` may set `logging: driver: syslog` (syslog-address, `tag: gold-retriever`); it replaces the json-file driver from `docker-compose.yml`. `docker logs` keeps working (Docker dual logging); the full daily log is still `data/logs/`.
