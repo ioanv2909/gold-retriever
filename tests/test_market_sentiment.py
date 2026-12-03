@@ -159,9 +159,11 @@ def test_history_page_renders_chart_and_period_picker(monkeypatch):
     at = AppTest.from_function(_page_app).run(timeout=30)
     assert not at.exception
     assert at.radio[0].value == "1Y" and "Max" in at.radio[0].options
-    assert [tg.value for tg in at.toggle] == [True] * 5                 # SUA, S&P 500, VSTOXX, Europa, VIX implicit
-    assert [tg.label for tg in at.toggle] == [ms.t(k) for k in ("fear_greed.show_us", "fear_greed.show_vix", "eu_fg.show",
-                                                               "fear_greed.show_vstoxx", "fear_greed.show_sp500")]
+    chart = at.toggle[:5]
+    assert [tg.value for tg in chart] == [True] * 5                     # liniile graficului, toate pornite implicit
+    assert [tg.label for tg in chart] == [ms.t(k) for k in ("fear_greed.show_us", "fear_greed.show_vix", "eu_fg.show",
+                                                           "fear_greed.show_vstoxx", "fear_greed.show_sp500")]
+    assert len(at.toggle) == 6 and at.toggle[5].label == ms.t("fg_alert.email_toggle") and at.toggle[5].value
     at.radio[0].set_value("Max").run(timeout=30)
     assert not at.exception and at.radio[0].value == "Max"
     assert any(c.value.startswith("401 ") for c in at.caption)  # pe Max: toate cele 401 valori
@@ -482,8 +484,8 @@ def _fear_now(days_in_fear, n=700):
                                       (12, "fg_alert.next_third_long"), (25, "fg_alert.long_episode")])
 def test_fear_alert_suggests_the_next_tranche(days, key):
     fg, px = _fear_now(days)
-    text, cur = ms.fear_alert("us", fg, px, [(fg[-1][0], 35.0)], "RO")
-    assert cur["days"] == days and f"ziua {days} a episodului" in text
+    level, text, cur = ms.fear_alert("us", fg, px, [(fg[-1][0], 35.0)], "RO")
+    assert level == "extreme" and cur["days"] == days and f"ziua {days} de frică extremă" in text
     assert ms.t(key, day=6, long=10, third=16) in text
     assert "VIX este 35, peste 30" in text and ms.t("fg_alert.not_advice") in text
 
@@ -517,5 +519,16 @@ def test_main_page_alert_shows_until_seen(monkeypatch):
     alerts = [m for m in at.markdown if "gr-fg-alert" in m.value]
     assert len(alerts) == 1 and "bursa americană" in alerts[0].value and "?page=fear_greed" in alerts[0].value
     at.button[0].click().run(timeout=30)
-    assert prefs == {"fg_alert_seen_us": str(fg[-3][0].date())}
+    assert prefs == {"fg_alert_seen_us_extreme": str(fg[-3][0].date())}
     assert not [m for m in at.markdown if "gr-fg-alert" in m.value]                # ascuns pana la episodul urmator
+
+
+def test_fear_level_alert_has_history_but_no_tranches():
+    start = datetime(2024, 1, 1)
+    vals = [60.0] * 690 + [35.0] * 4
+    fg = [(start + timedelta(days=i), v) for i, v in enumerate(vals)]
+    px = [(start + timedelta(days=i), 100.0 + (i % 50)) for i in range(len(vals))]
+    level, text, cur = ms.fear_alert("eu", fg, px, [], "EN")
+    assert level == "fear" and "European markets have entered fear" in text and "day 4" in text
+    assert ms.t("fg_alert.fear_step", _lang="EN") in text and "tranche 1" not in text
+    assert cur["fear_start"] == cur["start"]

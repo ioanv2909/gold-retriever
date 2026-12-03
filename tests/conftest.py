@@ -227,3 +227,10 @@ def _isolated_eu_sentiment(tmp_path, monkeypatch):
     """Fear & Greed European se scrie in data/; in teste merge intr-un director temporar."""
     import eu_sentiment
     monkeypatch.setattr(eu_sentiment, "EU_FG_FILE", str(tmp_path / "eu_fear_greed.json"))
+
+
+@pytest.fixture(autouse=True)
+def _isolated_sentiment_alerts(tmp_path, monkeypatch):
+    """Starea emailurilor Fear & Greed se scrie in data/; in teste merge intr-un director temporar."""
+    import sentiment_alerts
+    monkeypatch.setattr(sentiment_alerts, "STATE_FILE", str(tmp_path / "sentiment_alert_state.json"))

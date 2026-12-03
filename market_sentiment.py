@@ -484,67 +484,89 @@ def render_zone_returns(us_points, eu_points):
 ALERT_VOL = 30   # VIX / VSTOXX peste acest prag = panica confirmata si de volatilitate
 
 
-def fear_alert(region, fg_points, prices, vol_points, lang_now):
-    """Textul anuntului de frica extrema pentru o piata (region "us" sau "eu"), sau None daca piata nu e in frica
-    extrema. Statisticile vin din episoadele incheiate (fear_episodes.test_rule) si se schimba singure in timp."""
+def fear_alert(region, fg_points, prices, vol_points, lang_now=None):
+    """Anuntul pentru o piata (region "us" sau "eu"): (nivel, text, episod) cand indicele e in frica (sub 45) sau
+    in frica extrema (sub 25), altfel None. Textul are **bold** (pagina il face <b>, emailul il scoate).
+    Statisticile vin din episoadele incheiate (fear_episodes) si se schimba singure in timp.
+    lang_now: limba textului ("RO"/"EN"); implicit limba paginii (emailurile trimit limba utilizatorului)."""
     import fear_episodes as fe
-    cur = fe.current_episode(fg_points)
-    if not cur:
+
+    def tl(key, **kw):
+        return t(key, _lang=lang_now, **kw) if lang_now else t(key, **kw)
+    level, cur = fe.market_level(fg_points)
+    if not level:
         return None
-    _rows, s = fe.test_rule(fg_points, prices)
+    fear_cur = fe.current_episode(fg_points, fe.FEAR)          # inceputul episodului de frica (sub 45)
+    cur = dict(cur, fear_start=fear_cur["start"] if fear_cur else cur["start"])
     d = cur["days"]
-    if d < fe.SECOND:
-        step = t("fg_alert.next_second", day=fe.SECOND)
-    elif d <= fe.LONG_EPISODE:
-        step = t("fg_alert.next_third_short", long=fe.LONG_EPISODE, third=fe.LONG_THIRD)
-    elif d < fe.LONG_THIRD:
-        step = t("fg_alert.next_third_long", third=fe.LONG_THIRD)
-    else:
-        step = t("fg_alert.long_episode")
     vol = ""
     if vol_points and vol_points[-1][1] > ALERT_VOL:
-        vol = t("fg_alert.vol", name="VIX" if region == "us" else "VSTOXX", value=f"{vol_points[-1][1]:.0f}",
-                limit=ALERT_VOL)
-    history = ""
-    if s:
-        history = t("fg_alert.history", min_day=f"{s['median_min_day']:.0f}",
-                    rebound="–" if s["median_rebound"] is None else f"{s['median_rebound'] * 100:+.0f}%")
-    return t(f"fg_alert.title_{region}", value=f"{cur['value']:.0f}", day=d,
-             start=f"{cur['start']:%d.%m.%Y}") + vol + history + " " + step + " " + t("fg_alert.not_advice"), cur
+        vol = tl("fg_alert.vol", name="VIX" if region == "us" else "VSTOXX", value=f"{vol_points[-1][1]:.0f}",
+                 limit=ALERT_VOL)
+    title = tl(f"fg_alert.{level}_{region}", value=f"{cur['value']:.0f}", day=d, start=f"{cur['start']:%d.%m.%Y}")
+    if level == "extreme":
+        _rows, s = fe.test_rule(fg_points, prices)
+        if d < fe.SECOND:
+            step = tl("fg_alert.next_second", day=fe.SECOND)
+        elif d <= fe.LONG_EPISODE:
+            step = tl("fg_alert.next_third_short", long=fe.LONG_EPISODE, third=fe.LONG_THIRD)
+        elif d < fe.LONG_THIRD:
+            step = tl("fg_alert.next_third_long", third=fe.LONG_THIRD)
+        else:
+            step = tl("fg_alert.long_episode")
+        history = "" if not s else tl(
+            "fg_alert.history", min_day=f"{s['median_min_day']:.0f}",
+            rebound="–" if s["median_rebound"] is None else f"{s['median_rebound'] * 100:+.0f}%")
+    else:
+        _rows, s = fe.test_rule(fg_points, prices, threshold=fe.FEAR)
+        step = tl("fg_alert.fear_step")
+        history = "" if not s else tl(
+            "fg_alert.fear_history", per_year=f"{s['episodes'] / s['years']:.0f}", days=f"{s['median_days']:.0f}",
+            min_day=f"{s['median_min_day']:.0f}", first=f"{s['median_first_vs_low'] * 100:.1f}%",
+            rebound="–" if s["median_rebound"] is None else f"{s['median_rebound'] * 100:+.0f}%")
+    return level, title + vol + history + " " + step + " " + tl("fg_alert.not_advice"), cur
+
+
+def market_alerts(lang_now=None):
+    """Anunturile active acum, pentru pagina si pentru email: [(region, nivel, text, episod)]."""
+    import eu_sentiment
+    import fear_episodes as fe
+    out = []
+    markets = (("us", load_history(), load_sp500, load_vix),
+               ("eu", [(d, v) for d, v in eu_sentiment.history()], load_stoxx50, load_vstoxx))
+    for region, fg_points, prices, vol in markets:
+        if not fe.market_level(fg_points)[0]:
+            continue   # cazul obisnuit: fara frica nu se incarca nimic in plus
+        try:
+            res = fear_alert(region, fg_points, prices(), vol(), lang_now)
+        except Exception:   # un anunt nu are voie sa strice pagina principala sau jobul de email
+            res = None
+        if res:
+            out.append((region,) + res)
+    return out
 
 
 def render_fear_alerts():
-    """Pagina principala: un anunt pe piata (SUA, Europa) cand indicele Fear & Greed e in frica extrema.
-    "Am vazut" il ascunde pana la urmatorul episod (preferinta per utilizator)."""
+    """Pagina principala: un anunt pe piata (SUA, Europa) cand indicele Fear & Greed e in frica sau frica extrema.
+    "Am vazut" il ascunde pana la urmatorul episod sau pana la trecerea in frica extrema (preferinta per utilizator)."""
     import html
     import re
-    import eu_sentiment
-    from i18n import lang
     from lang_prefs import load_pref, save_pref
-    us = load_history()
-    markets = (("us", us, load_sp500, load_vix, US_COLOR),
-               ("eu", [(d, v) for d, v in eu_sentiment.history()], load_stoxx50, load_vstoxx, EU_COLOR))
-    import fear_episodes as fe
-    for region, fg_points, prices, vol, color in markets:
-        if not fe.current_episode(fg_points):
-            continue   # cazul obisnuit: fara frica extrema nu se incarca nimic in plus
-        try:
-            out = fear_alert(region, fg_points, prices(), vol(), lang())
-        except Exception:   # un anunt nu are voie sa strice pagina principala
-            out = None
-        if not out:
-            continue
-        text, cur = out
-        pref = f"fg_alert_seen_{region}"
+    colors = {"us": US_COLOR, "eu": EU_COLOR}
+    for region, level, text, cur in market_alerts():
+        pref = f"fg_alert_seen_{region}_{level}"
         if load_pref(pref) == str(cur["start"]):
             continue
+        color = colors[region]
         r_, g_, b_ = (int(color[i:i + 2], 16) for i in (1, 3, 5))
         body = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", html.escape(text))
         body += f' · <a href="?page={HISTORY_PAGE}" target="_self">{html.escape(t("fg_alert.details"))} ›</a>'
         c1, c2 = st.columns([6, 1], vertical_alignment="center")
+        icon = "😨" if level == "extreme" else "😟"
         c1.markdown(f'<div class="gr-fg-alert" style="background:rgba({r_},{g_},{b_},0.18);border-left:4px solid {color};'
-                    f'border-radius:0.5rem;padding:0.75rem 1rem;line-height:1.5">😨 {body}</div>', unsafe_allow_html=True)
-        if c2.button(t("alert.seen"), key=f"fg_alert_seen_{region}_{cur['start']}", width="stretch"):
+                    f'border-radius:0.5rem;padding:0.75rem 1rem;line-height:1.5">{icon} {body}</div>',
+                    unsafe_allow_html=True)
+        if c2.button(t("alert.seen"), key=f"fg_alert_seen_{region}_{level}_{cur['start']}", width="stretch"):
             save_pref(pref, str(cur["start"]))
             st.rerun()
 
@@ -865,6 +887,11 @@ def render_history_page():
     if pan:
         st.caption(t("chart.pan_help"))
     st.caption(t("fear_greed.history_source", first=f"{points[0][0]:%d.%m.%Y}"))
+    import sentiment_alerts
+    on = st.toggle(t("fg_alert.email_toggle"), value=sentiment_alerts.email_enabled(), key="fg_alert_email",
+                   help=t("fg_alert.email_help"))
+    if on != sentiment_alerts.email_enabled():
+        sentiment_alerts.set_email_enabled(on)
     eu_all = eu_sentiment.history()
     render_zone_returns(points, eu_all)
     render_tranche_test(points, eu_all)

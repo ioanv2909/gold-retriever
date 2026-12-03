@@ -64,6 +64,7 @@ def render_notifications(me):
         "uptime": t("up.event"),
         "weekly": t("wr.event"),
         "pace": t("pace.event"),
+        "sentiment": t("fg_alert.event"),
     }
     chosen = st.multiselect(
         _L("Evenimente", "Events"), list(labels),

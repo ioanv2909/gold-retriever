@@ -1,3 +1,8 @@
+## 0.4.106 — 2026-12-03
+
+- Fear & Greed notices also for entering fear (below 45), not only extreme fear: the fear notice gives the history of fear episodes (frequency, length, timing of the low, how close the first day was to it) without the tranche advice, which did not help in fear episodes.
+- New email notification "Fear & Greed" (`sentiment_alerts.py`, event `sentiment`): one email when the US or European market enters fear and another if it reaches extreme fear, once per episode, to each user's own address; checked hourly by the scheduler. Each user can turn it off on the Fear & Greed history page; the admin can turn the event off in Settings > Notifications.
+
 ## 0.4.105 — 2026-12-03
 
 - Fear & Greed history: the "What followed each zone" tables get a 1 / 2 / 3 year horizon selector.

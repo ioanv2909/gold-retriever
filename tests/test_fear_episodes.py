@@ -65,3 +65,11 @@ def test_current_episode_none_when_not_in_extreme_fear():
     # o pauza mai lunga decat GAP incepe un episod nou
     fg = [10] * 3 + [60] * 8 + [20]
     assert fe.current_episode([(START + timedelta(days=i), v) for i, v in enumerate(fg)])["days"] == 1
+
+
+def test_market_level_prefers_extreme_fear():
+    pts = lambda vals: [(START + timedelta(days=i), v) for i, v in enumerate(vals)]
+    assert fe.market_level(pts([60, 40, 38]))[0] == "fear"
+    level, cur = fe.market_level(pts([60, 40, 38, 20]))
+    assert level == "extreme" and cur["days"] == 1
+    assert fe.market_level(pts([60, 50])) == (None, None)

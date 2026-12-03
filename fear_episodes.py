@@ -61,11 +61,24 @@ def tranche_days(days):
     return 0, SECOND - 1, third
 
 
-def test_rule(fg_points, prices):
+FEAR = 45   # zona de frica (sub 45), mai larga decat frica extrema (THRESHOLD = 25)
+
+
+def market_level(fg_points):
+    """("extreme", episod) daca ultima valoare e sub THRESHOLD, ("fear", episod) daca e sub FEAR, altfel (None, None).
+    Episodul de frica incepe la intrarea sub FEAR (cu pauzele obisnuite), cel de frica extrema la intrarea sub 25."""
+    cur = current_episode(fg_points, THRESHOLD)
+    if cur:
+        return "extreme", cur
+    cur = current_episode(fg_points, FEAR)
+    return ("fear", cur) if cur else (None, None)
+
+
+def test_rule(fg_points, prices, threshold=THRESHOLD):
     """Regula celor trei transe pe fiecare episod incheiat (cu toate transele in date).
     Intoarce (rows, summary): rows = episoadele cu "first_vs_low", "rule_vs_low", "rule_vs_first" (diferente de cost,
     negativ = mai ieftin); summary = medianele, cat de des regula a fost mai buna si cele mai mari diferente."""
-    episodes, j = find_episodes(fg_points, prices)
+    episodes, j = find_episodes(fg_points, prices, threshold=threshold)
     px = j.px.to_numpy()
     rows = []
     for ep in episodes:
