@@ -218,9 +218,25 @@ def range_start(choice, now):
     return None
 
 
-def history_figure(points, choice, now, pan=False):
+@st.cache_data(ttl=3600, show_spinner=False)
+def load_sp500(start="2020-08-01"):
+    """[(datetime local fara fus, inchidere)] zilnic pentru S&P 500 (^GSPC, in puncte); [] la eroare."""
+    try:
+        import yfinance as yf
+        from benchmark import SYMBOL, to_local_naive
+        closes = to_local_naive(yf.Ticker(SYMBOL).history(start=start, interval="1d", timeout=10)["Close"])
+        return [(ts.to_pydatetime(), float(v)) for ts, v in closes.items()]
+    except Exception:  # S&P 500 e un plus: graficul ramane si fara el
+        return []
+
+
+SP500_COLOR = "#8e6bbf"
+
+
+def history_figure(points, choice, now, pan=False, sp500=None):
     """Graficul Plotly al istoricului: linia indicelui peste benzile zonelor, axa Y 0-100, bara verticala la hover.
-    pan: graficul primeste si datele dinainte de perioada aleasa (se poate trage in timp), dar se deschide pe ea."""
+    pan: graficul primeste si datele dinainte de perioada aleasa (se poate trage in timp), dar se deschide pe ea.
+    sp500: [(moment, pret)] desenat pe axa din dreapta (alte unitati decat 0-100)."""
     import plotly.graph_objects as go
     xs = [p[0] for p in points]
     start = range_start(choice, now)
@@ -229,6 +245,8 @@ def history_figure(points, choice, now, pan=False):
     if start is not None and not pan:
         sel = [p for p in points if p[0] >= start]
         points = sel if len(sel) >= 2 else points[-2:]
+        if sp500:
+            sp500 = [p for p in sp500 if p[0] >= start]
     fig = go.Figure()
     for lo, hi, color, _r in _ZONES:
         fig.add_hrect(y0=lo, y1=hi, fillcolor=color, opacity=0.13, line_width=0, layer="below")
@@ -241,6 +259,22 @@ def history_figure(points, choice, now, pan=False):
     fig.update_layout(height=380, margin=dict(l=10, r=10, t=20, b=10), showlegend=False,
                       paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", hovermode="x unified")
     fig.update_yaxes(range=[0, 100], tickvals=[0, 25, 45, 55, 75, 100])
+    if sp500:
+        fig.add_trace(go.Scatter(
+            x=[p[0] for p in sp500], y=[p[1] for p in sp500], mode="lines", name="S&P 500", yaxis="y2",
+            line=dict(color=SP500_COLOR, width=1.6), hovertemplate="%{y:,.0f}<extra></extra>",
+        ))
+        # axa din dreapta se potriveste pe pretul din perioada aleasa (la tragere ramane fixa, ca axa 0-100)
+        seen = [p[1] for p in sp500 if x0 <= p[0] <= now] or [p[1] for p in sp500]
+        lo, hi = min(seen), max(seen)
+        pad = max((hi - lo) * 0.08, hi * 0.002)
+        fig.update_layout(
+            yaxis2=dict(overlaying="y", side="right", showgrid=False, range=[lo - pad, hi + pad],
+                        tickformat=",.0f", fixedrange=True, title=dict(text="S&P 500", font=dict(color=SP500_COLOR)),
+                        tickfont=dict(color=SP500_COLOR)),
+            showlegend=True, legend=dict(orientation="h", yanchor="bottom", y=1.01, x=0, itemclick=False,
+                                         itemdoubleclick=False),
+            margin=dict(l=10, r=10, t=40, b=10))
     fig.update_xaxes(range=[x0, now])
     return fig
 
@@ -262,9 +296,13 @@ def render_history_page():
     if st.session_state.get("fg_range") not in ranges:
         st.session_state["fg_range"] = "1Y"
     choice = mobile.period_picker(t("fear_greed.period"), list(ranges), key="fg_range", label_visibility="collapsed")
+    show_sp = st.toggle(t("fear_greed.show_sp500"), value=True, key="fg_sp500")
+    sp500 = load_sp500() if show_sp else None
+    if show_sp and not sp500:
+        st.caption(t("fear_greed.sp500_missing"))
     now = datetime.now()
     pan = not mobile.compact()
-    fig = history_figure(points, choice, now, pan=pan)
+    fig = history_figure(points, choice, now, pan=pan, sp500=sp500)
     mobile.plotly_chart(fig, pan=pan, width="stretch", key="fear_greed_history_chart")
     start = range_start(choice, now)
     shown = [p for p in points if start is None or p[0] >= start] or points

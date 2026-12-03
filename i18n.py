@@ -22,6 +22,10 @@ _T = {
     "fear_greed.history_title": {"RO": "📈 Fear & Greed: istoric", "EN": "📈 Fear & Greed: history"},
     "fear_greed.history_loading": {"RO": "Se încarcă istoricul…", "EN": "Loading the history…"},
     "fear_greed.period": {"RO": "Perioadă", "EN": "Period"},
+    "fear_greed.show_sp500": {"RO": "S&P 500 pe același grafic (axa din dreapta, în puncte)",
+                              "EN": "S&P 500 on the same chart (right axis, in points)"},
+    "fear_greed.sp500_missing": {"RO": "Datele S&P 500 nu se pot aduce acum de la Yahoo.",
+                                 "EN": "S&P 500 data cannot be fetched from Yahoo right now."},
     "fear_greed.history_stats": {
         "RO": "{n} valori, {a} – {b}. Minim {low} ({low_d}), maxim {high} ({high_d}).",
         "EN": "{n} values, {a} – {b}. Low {low} ({low_d}), high {high} ({high_d}).",

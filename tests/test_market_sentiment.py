@@ -111,12 +111,32 @@ def test_history_figure_max_starts_at_first_point():
     assert fig.layout.xaxis.range[0] == pts[0][0]
 
 
+def test_history_figure_sp500_on_right_axis_fitted_to_period():
+    now = datetime(2026, 12, 3, 12)
+    pts = _points()
+    sp = [(now - timedelta(days=900 - i), 3000.0 + 5 * i) for i in range(901)]
+    fig = ms.history_figure(pts, "1Y", now, pan=True, sp500=sp)
+    assert [tr.name for tr in fig.data] == ["Fear & Greed", "S&P 500"]
+    assert fig.data[1].yaxis == "y2" and fig.layout.yaxis2.overlaying == "y" and fig.layout.yaxis2.side == "right"
+    lo, hi = fig.layout.yaxis2.range
+    in_window = [v for x, v in sp if x >= now - timedelta(days=365)]
+    assert lo < min(in_window) and hi > max(in_window) and lo > 3000.0   # potrivita pe perioada, nu pe tot istoricul
+    assert list(fig.layout.yaxis.range) == [0, 100]                     # Fear & Greed ramane 0-100
+    assert fig.layout.showlegend
+
+
+def test_history_figure_without_sp500_has_single_axis():
+    fig = ms.history_figure(_points(), "1Y", datetime(2026, 12, 3, 12), sp500=[])
+    assert len(fig.data) == 1 and "yaxis2" not in fig.layout.to_plotly_json()
+
+
 def _page_app():
     from datetime import datetime as _dt, timedelta as _td, timezone as _tz
     import market_sentiment as m
     m.load_fear_and_greed = lambda: (32.0, "fear", _dt(2026, 12, 2, 23, 0, tzinfo=_tz.utc))
     end = _dt(2026, 12, 2, 23, 0)
     m.load_history = lambda: [(end - _td(days=400 - i), float(20 + i % 60), "fear") for i in range(401)]
+    m.load_sp500 = lambda: [(end - _td(days=400 - i), 5000.0 + i) for i in range(401)]
     m.render_history_page()
 
 
@@ -125,9 +145,12 @@ def test_history_page_renders_chart_and_period_picker():
     at = AppTest.from_function(_page_app).run(timeout=30)
     assert not at.exception
     assert at.radio[0].value == "1Y" and "Max" in at.radio[0].options
+    assert at.toggle[0].value is True                            # S&P 500 afisat implicit
     at.radio[0].set_value("Max").run(timeout=30)
     assert not at.exception and at.radio[0].value == "Max"
     assert any(c.value.startswith("401 ") for c in at.caption)  # pe Max: toate cele 401 valori
+    at.toggle[0].set_value(False).run(timeout=30)
+    assert not at.exception
 
 
 SHOWN_HTML = []

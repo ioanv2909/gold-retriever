@@ -1,3 +1,7 @@
+## 0.4.91 — 2026-12-03
+
+- Fear & Greed history: the S&P 500 is drawn on the same chart, on its own right axis (in points) fitted to the chosen period; a switch hides it.
+
 ## 0.4.90 — 2026-12-03
 
 - Fear & Greed: a click on the gauge on the home page opens a new page with every index value since September 2020 (one per day from CNN, plus the current value), with the same period buttons, crosshair, drag and zoom as the portfolio chart, colored zone bands and the low/high of the chosen period.
