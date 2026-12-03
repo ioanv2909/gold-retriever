@@ -1,3 +1,7 @@
+## 0.4.110 — 2026-12-03
+
+- Dividends refresh: a network error (DNS, connection, timeout) on one position is retried twice (after 5 and 15 seconds) instead of failing at once, and a position that still fails keeps its dividends from the previous run instead of dropping out of the data. One short network glitch among dozens of requests used to mark the whole run as failed and, after three runs, send the "refresh failed" email.
+
 ## 0.4.109 — 2026-12-03
 
 - Fear & Greed guidance rewritten after testing the whole plan as a strategy (`plan_backtest.py`): keeping a 20% reserve for fear came out slightly worse than plain monthly investing (about −0.3% over 2020–2026 for the US and Europe), so the page now recommends investing monthly in full, investing extra money (a bonus) at once (it beat spreading over 3–12 months in ~60–75% of cases), splitting extra money only in extreme fear for protection, and never selling in fear. Both tests are shown on the page and recomputed from the data. The home page notices and emails no longer mention a reserve.

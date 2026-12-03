@@ -130,3 +130,44 @@ def test_history_endpoints_log_errors(code, respond, capsys, monkeypatch):
 def test_every_error_message_has_both_languages():
     for key in ("t212.err.401", "t212.err.403", "t212.err.429", "t212.err.other"):
         assert i18n._T[key]["RO"] and i18n._T[key]["EN"]
+
+
+def test_dividends_retry_network_errors_then_succeed(respond, monkeypatch):
+    calls = []
+
+    def get(*a, **k):
+        calls.append(1)
+        if len(calls) < 3:
+            raise requests.ConnectionError("Max retries exceeded (NameResolutionError)")
+        return _Resp(200, {"items": [{"amount": 1.5, "paidOn": "2026-11-01"}]})
+    monkeypatch.setattr(requests, "get", get)
+    items, err = t212_api.fetch_dividends_for_ticker(KEY, SECRET, "AAPL_US_EQ")
+    assert err is None and items[0]["amount"] == 1.5 and len(calls) == 3
+
+
+def test_dividends_give_up_after_three_network_errors(respond, monkeypatch):
+    calls = []
+
+    def get(*a, **k):
+        calls.append(1)
+        raise requests.ConnectionError(f"down {KEY}")
+    monkeypatch.setattr(requests, "get", get)
+    items, err = t212_api.fetch_dividends_for_ticker(KEY, SECRET, "AAPL_US_EQ")
+    assert items is None and "Eroare rețea" in err and len(calls) == 3
+    _no_secret(err)
+
+
+def test_failed_position_keeps_previous_dividends(monkeypatch, tmp_path):
+    import background
+    cache = tmp_path / "div.json"
+    monkeypatch.setattr(background, "DIVIDENDS_CACHE_FILE", str(cache))
+    monkeypatch.setattr(background, "DIVIDENDS_STATUS_FILE", str(tmp_path / "status.json"), raising=False)
+    monkeypatch.setattr(background, "save_dividends_status", lambda s: None)
+    monkeypatch.setattr(background.time, "sleep", lambda s: None)
+    old = {"total": 3.0, "count": 2, "last_paid_on": "2026-10-01", "payments": []}
+    cache.write_text(json.dumps({"dividends": {"KO_US_EQ": old}}))
+    answers = {"AAPL_US_EQ": ([{"amount": 1.0, "paidOn": "2026-11-01"}], None), "KO_US_EQ": (None, "Eroare rețea: x")}
+    monkeypatch.setattr(background, "fetch_dividends_for_ticker", lambda k, s, t: answers[t])
+    snap = background.fetch_and_cache_dividends(KEY, SECRET, ["AAPL_US_EQ", "KO_US_EQ"])
+    assert snap["dividends"]["KO_US_EQ"] == old and snap["dividends"]["AAPL_US_EQ"]["total"] == 1.0
+    assert snap["error"] == "Eroare rețea: x"

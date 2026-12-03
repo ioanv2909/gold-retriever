@@ -216,8 +216,15 @@ def fetch_order_history_for_ticker(key_id, secret, ticker, limit=50):
         return None, _net_error(e, key_id, secret)
 
 
+NET_RETRY_WAITS = (5, 15)  # secunde intre incercari la erori de retea (DNS, conexiune, timeout)
+
+
 def fetch_dividends_for_ticker(key_id, secret, ticker):
-    for attempt in range(2):
+    """Dividendele unei pozitii. Reincearca o data la limita de cereri (429) si de doua ori la erori de retea:
+    actualizarea trece prin toate pozitiile, iar o singura cadere de retea marca toata rularea ca esuata."""
+    rate_limited = False
+    net_waits = list(NET_RETRY_WAITS)
+    while True:
         try:
             r = requests.get(
                 f"{BASE_URL}/equity/history/dividends",
@@ -225,14 +232,18 @@ def fetch_dividends_for_ticker(key_id, secret, ticker):
                 params={"ticker": ticker, "limit": 50},
                 timeout=15,
             )
-            if r.status_code == 200:
-                return r.json().get("items", []), None
-            if r.status_code == 429 and attempt == 0:
-                time.sleep(20)  # rate limit T212 — mai așteptăm și reîncercăm o dată
+        except requests.RequestException as e:
+            if net_waits:
+                time.sleep(net_waits.pop(0))
                 continue
-            return None, api_error(r, "/equity/history/dividends", key_id, secret)
-        except Exception as e:
             return None, _net_error(e, key_id, secret)
+        if r.status_code == 200:
+            return r.json().get("items", []), None
+        if r.status_code == 429 and not rate_limited:
+            rate_limited = True
+            time.sleep(20)  # rate limit T212 — mai așteptăm și reîncercăm o dată
+            continue
+        return None, api_error(r, "/equity/history/dividends", key_id, secret)
 
 
 def fetch_and_cache_core(key_id, secret):

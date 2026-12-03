@@ -82,10 +82,14 @@ def fetch_and_cache_dividends(key_id, secret, tickers):
     save_dividends_status({"in_progress": True, "started_at": time.time(), "total": len(tickers), "done": 0})
     dividends = {}
     err_div = None
+    # o pozitie care tot nu se poate actualiza isi pastreaza dividendele din rularea anterioara
+    previous = (load_json_file(DIVIDENDS_CACHE_FILE, {}) or {}).get("dividends") or {}
     for idx, ticker in enumerate(tickers):
         items, err = fetch_dividends_for_ticker(key_id, secret, ticker)
         if err:
             err_div = err
+            if ticker in previous:
+                dividends[ticker] = previous[ticker]
             continue
         total = sum(it.get("amount", 0.0) for it in items)
         last_paid = max((it.get("paidOn") for it in items), default=None)
