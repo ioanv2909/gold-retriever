@@ -166,6 +166,7 @@ def test_history_page_renders_chart_and_period_picker(monkeypatch):
     assert not at.exception and at.radio[0].value == "Max"
     assert any(c.value.startswith("401 ") for c in at.caption)  # pe Max: toate cele 401 valori
     assert any(e.label == ms.t("fg_stats.title") for e in at.expander)  # tabelele "ce a urmat dupa fiecare zona"
+    assert any(e.label == ms.t("fg_tr.title") for e in at.expander)     # episoadele si regula celor trei transe
     at.toggle[4].set_value(False).run(timeout=30)                      # fara S&P 500
     assert not at.exception
     at.toggle[0].set_value(False).run(timeout=30)                      # fara linia CNN

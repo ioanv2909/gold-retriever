@@ -1,3 +1,7 @@
+## 0.4.104 — 2026-12-03
+
+- Fear & Greed history: an "Extreme fear" section (`fear_episodes.py`) for the US and Europe: every extreme-fear episode (index below 25) with its length, the day the market hit its low, the drop to the low and the 3-month rebound, plus a test of a three-tranche buying rule (day 1, day 6, day 16 or the exit from extreme fear) against buying everything on day one. Result so far: the low usually comes in the first week or two and the rule is break-even on average (it helps in long episodes, costs a little in short ones).
+
 ## 0.4.103 — 2026-12-03
 
 - Fear & Greed history: a "What followed each zone" section with two tables (US: CNN → S&P 500, Europe: estimated index → Euro Stoxx 50): for each zone, the number of days, the index's average return over the next year, how often it was positive and the worst case, recomputed from the app's data, with a caveat on the small sample.

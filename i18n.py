@@ -42,6 +42,28 @@ _T = {
     },
     "fear_greed.vstoxx_missing": {"RO": "Datele VSTOXX nu se pot aduce acum de la STOXX.",
                                   "EN": "VSTOXX data cannot be fetched from STOXX right now."},
+    "fg_tr.title": {"RO": "🧪 Frică extremă: cât durează, când vine minimul și regula celor trei tranșe",
+                    "EN": "🧪 Extreme fear: how long it lasts, when the low comes and the three-tranche rule"},
+    "fg_tr.rule": {
+        "RO": "Un episod = zile la rând cu indicele sub 25 (pauzele de cel mult 5 zile de bursă nu îl întrerup). Regula testată, cu sume egale: tranșa 1 în prima zi de frică extremă, tranșa 2 în ziua {second}, tranșa 3 în ziua {third} dacă episodul ține peste {long} zile, altfel în prima zi după ieșirea din frica extremă. „Peste minim” = cât de scump față de cel mai mic preț al episodului (cunoscut doar după). Coloana „Diferență” compară regula cu cumpărarea totului în prima zi; negativ = regula a ieșit mai ieftin.",
+        "EN": "An episode = days in a row with the index below 25 (gaps of up to 5 trading days do not break it). The tested rule, equal amounts: tranche 1 on the first day of extreme fear, tranche 2 on day {second}, tranche 3 on day {third} if the episode lasts more than {long} days, otherwise on the first day after leaving extreme fear. \"Above low\" = how much dearer than the episode's lowest price (known only afterwards). The \"Difference\" column compares the rule with buying everything on day one; negative = the rule was cheaper.",
+    },
+    "fg_tr.summary": {
+        "RO": "{n} episoade încheiate (~{per_year} pe an), durată mediană {days} zile de bursă, minimul bursei în ziua {min_day} (mediană). Cost peste minim (mediană): totul în prima zi {first}, regula {rule}. Regula față de prima zi: {diff} (mediană), mai ieftină în {better} din episoade; extreme {best} … {worst}.",
+        "EN": "{n} finished episodes (~{per_year} a year), median length {days} trading days, market low on day {min_day} (median). Cost above the low (median): everything on day one {first}, the rule {rule}. Rule vs day one: {diff} (median), cheaper in {better} of episodes; range {best} … {worst}.",
+    },
+    "fg_tr.col_start": {"RO": "Început", "EN": "Start"},
+    "fg_tr.col_days": {"RO": "Zile", "EN": "Days"},
+    "fg_tr.col_min_day": {"RO": "Minimul în ziua", "EN": "Low on day"},
+    "fg_tr.col_drop": {"RO": "Scădere până la minim", "EN": "Drop to the low"},
+    "fg_tr.col_first": {"RO": "Prima zi, peste minim", "EN": "Day one, above low"},
+    "fg_tr.col_rule": {"RO": "Regula, peste minim", "EN": "Rule, above low"},
+    "fg_tr.col_diff": {"RO": "Diferență", "EN": "Difference"},
+    "fg_tr.col_rebound": {"RO": "Revenire în 3 luni", "EN": "3-month rebound"},
+    "fg_tr.conclusion": {
+        "RO": "Ce arată testul: minimul vine de obicei în prima săptămână–două, iar prima zi de frică extremă e deja aproape de el. Regula celor trei tranșe nu scade costul în medie: câștigă 1,5–3% în episoadele lungi (scăderi serioase, ca în 2022 și 2025) și pierde 1,5–2,5% în cele scurte. Folosul ei e protecția față de episoadele lungi, nu un preț mai bun. Eșantion mic (din 2020), fără costuri de tranzacționare; nu este o recomandare personală de investiții.",
+        "EN": "What the test shows: the low usually comes within the first week or two, and the first day of extreme fear is already close to it. The three-tranche rule does not lower the cost on average: it gains 1.5–3% in long episodes (serious declines, as in 2022 and 2025) and loses 1.5–2.5% in short ones. Its value is protection against long episodes, not a better price. Small sample (since 2020), no trading costs; not personal investment advice.",
+    },
     "fg_stats.title": {"RO": "📊 Ce a urmat după fiecare zonă (câștigul indicelui în anul următor)",
                        "EN": "📊 What followed each zone (the index's return over the next year)"},
     "fg_stats.intro": {

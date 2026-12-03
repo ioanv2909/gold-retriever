@@ -476,6 +476,37 @@ def render_zone_returns(us_points, eu_points):
         st.caption(t("fg_stats.caveat"))
 
 
+def render_tranche_test(us_points, eu_points):
+    """Sectiunea de sub grafic: episoadele de frica extrema si testul regulii celor trei transe (fear_episodes)."""
+    import pandas as pd
+    import fear_episodes as fe
+    with st.expander(t("fg_tr.title")):
+        st.caption(t("fg_tr.rule", second=fe.SECOND, long=fe.LONG_EPISODE, third=fe.LONG_THIRD))
+        for title, fg_points, prices in ((t("fg_stats.us"), us_points, load_sp500()),
+                                         (t("fg_stats.eu"), eu_points, load_stoxx50())):
+            st.markdown(f"**{title}**")
+            rows, s = fe.test_rule(fg_points, prices)
+            if not rows:
+                st.caption(t("fg_stats.no_data"))
+                continue
+            st.caption(t("fg_tr.summary", n=s["episodes"], per_year=f"{s['episodes'] / s['years']:.1f}",
+                         days=f"{s['median_days']:.0f}", min_day=f"{s['median_min_day']:.0f}",
+                         first=f"{s['median_first_vs_low'] * 100:.1f}%", rule=f"{s['median_rule_vs_low'] * 100:.1f}%",
+                         diff=f"{s['median_rule_vs_first'] * 100:+.1f}%", better=f"{s['rule_better'] * 100:.0f}%",
+                         best=f"{s['best'] * 100:+.1f}%", worst=f"{s['worst'] * 100:+.1f}%"))
+            st.dataframe(pd.DataFrame([{
+                t("fg_tr.col_start"): f"{r['start']:%d.%m.%Y}",
+                t("fg_tr.col_days"): r["days"],
+                t("fg_tr.col_min_day"): r["min_day"],
+                t("fg_tr.col_drop"): f"{r['drop'] * 100:+.1f}%",
+                t("fg_tr.col_first"): f"{r['first_vs_low'] * 100:+.1f}%",
+                t("fg_tr.col_rule"): f"{r['rule_vs_low'] * 100:+.1f}%",
+                t("fg_tr.col_diff"): f"{r['rule_vs_first'] * 100:+.1f}%",
+                t("fg_tr.col_rebound"): "–" if r["rebound"] is None else f"{r['rebound'] * 100:+.1f}%",
+            } for r in reversed(rows)]), hide_index=True, width="stretch")
+        st.caption(t("fg_tr.conclusion"))
+
+
 @st.cache_data(ttl=3600, show_spinner=False)
 def load_vix(start="2020-08-01"):
     """[(datetime local fara fus, inchidere)] zilnic pentru VIX (volatilitatea asteptata a S&P 500); [] la eroare."""
@@ -761,4 +792,6 @@ def render_history_page():
     if pan:
         st.caption(t("chart.pan_help"))
     st.caption(t("fear_greed.history_source", first=f"{points[0][0]:%d.%m.%Y}"))
-    render_zone_returns(points, eu_sentiment.history())
+    eu_all = eu_sentiment.history()
+    render_zone_returns(points, eu_all)
+    render_tranche_test(points, eu_all)
