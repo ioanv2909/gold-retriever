@@ -1,3 +1,7 @@
+## 0.4.103 — 2026-12-03
+
+- Fear & Greed history: a "What followed each zone" section with two tables (US: CNN → S&P 500, Europe: estimated index → Euro Stoxx 50): for each zone, the number of days, the index's average return over the next year, how often it was positive and the worst case, recomputed from the app's data, with a caveat on the small sample.
+
 ## 0.4.102 — 2026-12-03
 
 - Fear & Greed history: switches in the order Fear & Greed US, VIX, Fear & Greed Europe, VSTOXX, S&P 500.

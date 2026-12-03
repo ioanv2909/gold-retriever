@@ -421,6 +421,62 @@ def load_sp500(start="2020-08-01"):
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
+def load_stoxx50(start="2020-08-01"):
+    """[(datetime local fara fus, inchidere)] zilnic pentru Euro Stoxx 50; [] la eroare."""
+    return _yahoo_daily("^STOXX50E", start)
+
+
+FORWARD_DAYS = 252   # un an de bursa
+
+
+def zone_forward_returns(fg_points, prices, horizon=FORWARD_DAYS):
+    """Ce a urmat dupa fiecare zona: pentru fiecare zi cu valoare Fear & Greed si pret, randamentul indicelui in
+    urmatoarele `horizon` zile de bursa, grupat pe zonele CNN. fg_points: [(moment, valoare, ...)], prices:
+    [(moment, pret)]. Intoarce (rows, summary): rows = [{"zone", "days", "mean", "positive", "worst"}] pentru
+    zonele cu date, summary = {"days", "mean", "first", "last"}; ([], None) fara date suficiente."""
+    import pandas as pd
+    if not fg_points or len(prices) <= horizon:
+        return [], None
+    px = pd.Series({pd.Timestamp(p[0]).normalize(): float(p[1]) for p in prices}).sort_index()
+    fwd = px.shift(-horizon) / px - 1
+    fg = pd.Series({pd.Timestamp(p[0]).normalize(): float(p[1]) for p in fg_points}).sort_index()
+    j = pd.concat([fg.rename("fg"), fwd.rename("fwd")], axis=1, join="inner").dropna()
+    if j.empty:
+        return [], None
+    rows = []
+    for lo, hi, _c, rating in _ZONES:
+        s = j[(j.fg >= lo) & ((j.fg < hi) if hi < 100 else (j.fg <= hi))].fwd
+        if len(s):
+            rows.append({"zone": rating, "days": int(len(s)), "mean": float(s.mean()),
+                         "positive": float((s > 0).mean()), "worst": float(s.min())})
+    return rows, {"days": int(len(j)), "mean": float(j.fwd.mean()), "first": j.index[0], "last": j.index[-1]}
+
+
+def render_zone_returns(us_points, eu_points):
+    """Sectiunea de sub grafic: tabelele "ce a urmat dupa fiecare zona" pentru SUA si Europa."""
+    import pandas as pd
+    tables = ((t("fg_stats.us"), us_points, load_sp500()), (t("fg_stats.eu"), eu_points, load_stoxx50()))
+    with st.expander(t("fg_stats.title")):
+        st.caption(t("fg_stats.intro"))
+        for title, fg_points, prices in tables:
+            rows, summary = zone_forward_returns(fg_points, prices)
+            st.markdown(f"**{title}**")
+            if not rows:
+                st.caption(t("fg_stats.no_data"))
+                continue
+            st.dataframe(pd.DataFrame([{
+                t("fg_stats.col_zone"): t(f"fear_greed.{r['zone']}"),
+                t("fg_stats.col_days"): r["days"],
+                t("fg_stats.col_mean"): f"{r['mean'] * 100:+.1f}%",
+                t("fg_stats.col_positive"): f"{r['positive'] * 100:.0f}%",
+                t("fg_stats.col_worst"): f"{r['worst'] * 100:+.1f}%",
+            } for r in rows]), hide_index=True, width="stretch")
+            st.caption(t("fg_stats.summary", n=summary["days"], a=f"{summary['first']:%d.%m.%Y}",
+                         b=f"{summary['last']:%d.%m.%Y}", mean=f"{summary['mean'] * 100:+.1f}%"))
+        st.caption(t("fg_stats.caveat"))
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
 def load_vix(start="2020-08-01"):
     """[(datetime local fara fus, inchidere)] zilnic pentru VIX (volatilitatea asteptata a S&P 500); [] la eroare."""
     return _yahoo_daily("^VIX", start)
@@ -705,3 +761,4 @@ def render_history_page():
     if pan:
         st.caption(t("chart.pan_help"))
     st.caption(t("fear_greed.history_source", first=f"{points[0][0]:%d.%m.%Y}"))
+    render_zone_returns(points, eu_sentiment.history())

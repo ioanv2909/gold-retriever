@@ -139,6 +139,7 @@ def _page_app():
     m.load_sp500 = lambda: [(end - _td(days=400 - i), 5000.0 + i) for i in range(401)]
     m.load_vstoxx = lambda: [(end - _td(days=400 - i), 15.0 + i % 20) for i in range(401)]
     m.load_vix = lambda: [(end - _td(days=400 - i), 14.0 + i % 25) for i in range(401)]
+    m.load_stoxx50 = lambda: [(end - _td(days=400 - i), 4000.0 + 2 * i) for i in range(401)]
     import market_events
     market_events.news_headlines = lambda s, e, limit=4, region="us": [("Stocks fall on [test] news", "https://example.com/a")]
     m.render_history_page()
@@ -164,6 +165,7 @@ def test_history_page_renders_chart_and_period_picker(monkeypatch):
     at.radio[0].set_value("Max").run(timeout=30)
     assert not at.exception and at.radio[0].value == "Max"
     assert any(c.value.startswith("401 ") for c in at.caption)  # pe Max: toate cele 401 valori
+    assert any(e.label == ms.t("fg_stats.title") for e in at.expander)  # tabelele "ce a urmat dupa fiecare zona"
     at.toggle[4].set_value(False).run(timeout=30)                      # fara S&P 500
     assert not at.exception
     at.toggle[0].set_value(False).run(timeout=30)                      # fara linia CNN
@@ -446,3 +448,21 @@ def test_unique_reasons_lists_a_global_reason_once():
     assert all(not r["kinds"].endswith(")") for r in out if r["kinds"].startswith("Europa:"))   # EVENTS_EU neschimbate
     only_eu = ms.unique_reasons([r for r in eu_part if r["text"].startswith("Invazia Rusiei")], "RO")
     assert only_eu[0]["kinds"].endswith("(Europa)")
+
+
+def test_zone_forward_returns_groups_by_zone():
+    start = datetime(2021, 1, 1)
+    days = [start + timedelta(days=i) for i in range(600)]
+    prices = [(d, 100.0 * (1.001 ** i)) for i, d in enumerate(days)]                 # creste constant
+    fg = [(d, 10.0 if i % 2 else 80.0, "") for i, d in enumerate(days)]              # alternanta frica/lacomie
+    rows, summary = ms.zone_forward_returns(fg, prices, horizon=100)
+    assert [r["zone"] for r in rows] == ["extreme fear", "extreme greed"]
+    assert summary["days"] == 500 and sum(r["days"] for r in rows) == 500             # ultimele 100 nu au viitor
+    expected = 1.001 ** 100 - 1
+    assert all(abs(r["mean"] - expected) < 1e-9 and r["positive"] == 1.0 for r in rows)
+
+
+def test_zone_forward_returns_without_enough_data():
+    assert ms.zone_forward_returns([], [(datetime(2021, 1, 1), 1.0)]) == ([], None)
+    few = [(datetime(2021, 1, 1) + timedelta(days=i), 1.0) for i in range(10)]
+    assert ms.zone_forward_returns([(few[0][0], 50.0)], few) == ([], None)
