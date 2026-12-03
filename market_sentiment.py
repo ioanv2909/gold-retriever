@@ -227,6 +227,17 @@ def _vol_gradient():
 
 def vstoxx_gauge_html(value, day, link=True):
     """HTML-ul termometrului VSTOXX (acelasi aspect ca Fear & Greed); link: clic -> pagina cu istoricul."""
+    return vol_gauge_html("VSTOXX", t("vstoxx.subtitle"), _VSTOXX_SOURCE, t("fear_greed.vstoxx_help"),
+                          value, day, link)
+
+
+def vix_gauge_html(value, day, link=True):
+    """HTML-ul termometrului VIX (aceleasi zone de volatilitate ca VSTOXX)."""
+    return vol_gauge_html("VIX", t("vix.subtitle"), _VIX_SOURCE, t("fear_greed.vix_help"), value, day, link)
+
+
+def vol_gauge_html(name, subtitle, source, help_text, value, day, link=True):
+    """Termometru de volatilitate (VSTOXX, VIX): scala VOL_SCALE, zonele VOL_ZONES; link: clic -> istoricul."""
     lo, hi = VOL_SCALE
     pos = min(max((value - lo) / (hi - lo) * 100, 0.0), 100.0)
     zone = t(f"vstoxx.{vol_zone(value)}")
@@ -256,8 +267,8 @@ def vstoxx_gauge_html(value, day, link=True):
         </style>
         <div class="gr-vol">
           <div class="gr-vol-header">
-            <a href="{_VSTOXX_SOURCE}" target="_blank" rel="noopener noreferrer"
-               title="{t('fear_greed.vstoxx_help')}">VSTOXX · {t('vstoxx.subtitle')}</a>
+            <a href="{source}" target="_blank" rel="noopener noreferrer"
+               title="{help_text}">{name} · {subtitle}</a>
             <span class="gr-vol-score">{value:.1f}</span>
           </div>
           {open_tag}
@@ -269,6 +280,7 @@ def vstoxx_gauge_html(value, day, link=True):
 
 
 _VSTOXX_SOURCE = "https://www.stoxx.com/index/v2tx/"
+_VIX_SOURCE = "https://www.cboe.com/tradable_products/vix/"
 
 
 def render_vstoxx_gauge(link=True):
@@ -281,18 +293,28 @@ def render_vstoxx_gauge(link=True):
     st.html(vstoxx_gauge_html(value, day, link=link))
 
 
-def render_market_gauges():
-    """Pagina principala: Fear & Greed si VSTOXX alaturi (pe telefon unul sub altul)."""
-    import mobile
-    if mobile.compact():
-        render_fear_and_greed()
-        render_vstoxx_gauge()
+def render_vix_gauge(link=True):
+    """Termometrul VIX (ultima valoare zilnica de la Yahoo)."""
+    data = load_vix()
+    if not data:
+        st.caption(f"VIX · {t('fear_greed.vix_missing')}")
         return
-    left, right = st.columns(2)
-    with left:
-        render_fear_and_greed()
-    with right:
-        render_vstoxx_gauge()
+    day, value = data[-1]
+    st.html(vix_gauge_html(value, day, link=link))
+
+
+def render_market_gauges(link=True):
+    """Fear & Greed, VSTOXX si VIX alaturi (pe telefon unul sub altul); link: clic -> pagina cu istoricul."""
+    import mobile
+    gauges = (lambda: render_fear_and_greed(link=link), lambda: render_vstoxx_gauge(link=link),
+              lambda: render_vix_gauge(link=link))
+    if mobile.compact():
+        for g in gauges:
+            g()
+        return
+    for col, g in zip(st.columns(3), gauges):
+        with col:
+            g()
 
 
 _ZONES = ((0, 25, "#db555c", "extreme fear"), (25, 45, "#e88b55", "fear"), (45, 55, "#e3bd58", "neutral"),
@@ -418,7 +440,10 @@ def history_figure(points, choice, now, pan=False, sp500=None, reasons=None, vst
                 marker=dict(size=8, opacity=0, color="#7f7f7f"), showlegend=False,
                 customdata=[r["hover"]] * len(days), hovertemplate="%{customdata}<extra></extra>",
             ))
-    fig.update_layout(height=380, margin=dict(l=10, r=10, t=20, b=10), showlegend=False,
+    # legenda ramane si cand se vede o singura linie (Plotly o ascunde implicit la o singura serie)
+    fig.update_layout(height=380, margin=dict(l=10, r=10, t=40, b=10), showlegend=True,
+                      legend=dict(orientation="h", yanchor="bottom", y=1.01, x=0, itemclick=False,
+                                  itemdoubleclick=False),
                       paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", hovermode="x unified")
     fig.update_yaxes(range=[0, 100], tickvals=[0, 25, 45, 55, 75, 100])
     legend = dict(showlegend=True, legend=dict(orientation="h", yanchor="bottom", y=1.01, x=0, itemclick=False,
@@ -484,11 +509,7 @@ def render_history_page():
         st.query_params.pop("page", None)
         st.rerun()
     st.subheader(t("fear_greed.history_title"))
-    _gl, _gr = st.columns(2)
-    with _gl:
-        render_fear_and_greed(link=False)
-    with _gr:
-        render_vstoxx_gauge(link=False)
+    render_market_gauges(link=False)
     with st.spinner(t("fear_greed.history_loading")):
         points = load_history()
     if len(points) < 2:

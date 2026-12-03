@@ -1,3 +1,8 @@
+## 0.4.96 — 2026-12-03
+
+- Home page: a VIX gauge (US volatility, same zones as VSTOXX) next to the Fear & Greed and VSTOXX gauges; the history page shows all three.
+- Fear & Greed history: the legend stays visible when only one line is shown.
+
 ## 0.4.95 — 2026-12-03
 
 - Fear & Greed history: the VIX (US volatility) is added on the 0–100 axis with its own switch; VSTOXX now has its own color and a solid line.

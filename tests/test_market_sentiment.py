@@ -174,6 +174,7 @@ def _main_gauges_app():
     import market_sentiment as m
     m.load_fear_and_greed = lambda: (32.0, "fear", _dt(2026, 12, 2, 23, 0, tzinfo=_tz.utc))
     m.load_vstoxx = lambda: [(_dt(2026, 12, 1), 18.2), (_dt(2026, 12, 2), 17.38)]
+    m.load_vix = lambda: [(_dt(2026, 12, 2), 18.5), (_dt(2026, 12, 3), 19.01)]
     m.render_market_gauges()
 
 
@@ -320,3 +321,11 @@ def test_main_page_shows_both_gauges(monkeypatch):
     at = AppTest.from_function(_main_gauges_app).run(timeout=30)
     assert not at.exception
     assert any("Fear &amp; Greed" in h for h in SHOWN_HTML) and any("VSTOXX" in h and "17.4" in h for h in SHOWN_HTML)
+    vix = [h for h in SHOWN_HTML if ">VIX · " in h]
+    assert len(vix) == 1 and "19.0" in vix[0] and "03.12.2026" in vix[0] and "cboe.com" in vix[0]
+    assert all('href="?page=fear_greed"' in h for h in SHOWN_HTML)          # toate trei deschid istoricul
+
+
+def test_legend_stays_visible_with_a_single_line():
+    fig = ms.history_figure(_points(), "1Y", datetime(2026, 12, 3, 12))
+    assert len(fig.data) == 1 and fig.layout.showlegend is True and fig.data[0].name == "Fear & Greed"
