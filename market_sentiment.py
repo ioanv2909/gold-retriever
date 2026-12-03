@@ -456,10 +456,15 @@ def render_zone_returns(us_points, eu_points):
     """Sectiunea de sub grafic: tabelele "ce a urmat dupa fiecare zona" pentru SUA si Europa."""
     import pandas as pd
     tables = ((t("fg_stats.us"), us_points, load_sp500()), (t("fg_stats.eu"), eu_points, load_stoxx50()))
+    import mobile
     with st.expander(t("fg_stats.title")):
         st.caption(t("fg_stats.intro"))
+        if st.session_state.get("fg_horizon") not in (1, 2, 3):
+            st.session_state["fg_horizon"] = 1
+        years = mobile.period_picker(t("fg_stats.horizon"), [1, 2, 3], key="fg_horizon",
+                                     format_func=lambda y: t("fg_stats.years", n=y))
         for title, fg_points, prices in tables:
-            rows, summary = zone_forward_returns(fg_points, prices)
+            rows, summary = zone_forward_returns(fg_points, prices, horizon=FORWARD_DAYS * years)
             st.markdown(f"**{title}**")
             if not rows:
                 st.caption(t("fg_stats.no_data"))
@@ -467,13 +472,81 @@ def render_zone_returns(us_points, eu_points):
             st.dataframe(pd.DataFrame([{
                 t("fg_stats.col_zone"): t(f"fear_greed.{r['zone']}"),
                 t("fg_stats.col_days"): r["days"],
-                t("fg_stats.col_mean"): f"{r['mean'] * 100:+.1f}%",
+                t("fg_stats.col_mean", n=years): f"{r['mean'] * 100:+.1f}%",
                 t("fg_stats.col_positive"): f"{r['positive'] * 100:.0f}%",
                 t("fg_stats.col_worst"): f"{r['worst'] * 100:+.1f}%",
             } for r in rows]), hide_index=True, width="stretch")
             st.caption(t("fg_stats.summary", n=summary["days"], a=f"{summary['first']:%d.%m.%Y}",
-                         b=f"{summary['last']:%d.%m.%Y}", mean=f"{summary['mean'] * 100:+.1f}%"))
+                         b=f"{summary['last']:%d.%m.%Y}", mean=f"{summary['mean'] * 100:+.1f}%", years=years))
         st.caption(t("fg_stats.caveat"))
+
+
+ALERT_VOL = 30   # VIX / VSTOXX peste acest prag = panica confirmata si de volatilitate
+
+
+def fear_alert(region, fg_points, prices, vol_points, lang_now):
+    """Textul anuntului de frica extrema pentru o piata (region "us" sau "eu"), sau None daca piata nu e in frica
+    extrema. Statisticile vin din episoadele incheiate (fear_episodes.test_rule) si se schimba singure in timp."""
+    import fear_episodes as fe
+    cur = fe.current_episode(fg_points)
+    if not cur:
+        return None
+    _rows, s = fe.test_rule(fg_points, prices)
+    d = cur["days"]
+    if d < fe.SECOND:
+        step = t("fg_alert.next_second", day=fe.SECOND)
+    elif d <= fe.LONG_EPISODE:
+        step = t("fg_alert.next_third_short", long=fe.LONG_EPISODE, third=fe.LONG_THIRD)
+    elif d < fe.LONG_THIRD:
+        step = t("fg_alert.next_third_long", third=fe.LONG_THIRD)
+    else:
+        step = t("fg_alert.long_episode")
+    vol = ""
+    if vol_points and vol_points[-1][1] > ALERT_VOL:
+        vol = t("fg_alert.vol", name="VIX" if region == "us" else "VSTOXX", value=f"{vol_points[-1][1]:.0f}",
+                limit=ALERT_VOL)
+    history = ""
+    if s:
+        history = t("fg_alert.history", min_day=f"{s['median_min_day']:.0f}",
+                    rebound="–" if s["median_rebound"] is None else f"{s['median_rebound'] * 100:+.0f}%")
+    return t(f"fg_alert.title_{region}", value=f"{cur['value']:.0f}", day=d,
+             start=f"{cur['start']:%d.%m.%Y}") + vol + history + " " + step + " " + t("fg_alert.not_advice"), cur
+
+
+def render_fear_alerts():
+    """Pagina principala: un anunt pe piata (SUA, Europa) cand indicele Fear & Greed e in frica extrema.
+    "Am vazut" il ascunde pana la urmatorul episod (preferinta per utilizator)."""
+    import html
+    import re
+    import eu_sentiment
+    from i18n import lang
+    from lang_prefs import load_pref, save_pref
+    us = load_history()
+    markets = (("us", us, load_sp500, load_vix, US_COLOR),
+               ("eu", [(d, v) for d, v in eu_sentiment.history()], load_stoxx50, load_vstoxx, EU_COLOR))
+    import fear_episodes as fe
+    for region, fg_points, prices, vol, color in markets:
+        if not fe.current_episode(fg_points):
+            continue   # cazul obisnuit: fara frica extrema nu se incarca nimic in plus
+        try:
+            out = fear_alert(region, fg_points, prices(), vol(), lang())
+        except Exception:   # un anunt nu are voie sa strice pagina principala
+            out = None
+        if not out:
+            continue
+        text, cur = out
+        pref = f"fg_alert_seen_{region}"
+        if load_pref(pref) == str(cur["start"]):
+            continue
+        r_, g_, b_ = (int(color[i:i + 2], 16) for i in (1, 3, 5))
+        body = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", html.escape(text))
+        body += f' · <a href="?page={HISTORY_PAGE}" target="_self">{html.escape(t("fg_alert.details"))} ›</a>'
+        c1, c2 = st.columns([6, 1], vertical_alignment="center")
+        c1.markdown(f'<div class="gr-fg-alert" style="background:rgba({r_},{g_},{b_},0.18);border-left:4px solid {color};'
+                    f'border-radius:0.5rem;padding:0.75rem 1rem;line-height:1.5">😨 {body}</div>', unsafe_allow_html=True)
+        if c2.button(t("alert.seen"), key=f"fg_alert_seen_{region}_{cur['start']}", width="stretch"):
+            save_pref(pref, str(cur["start"]))
+            st.rerun()
 
 
 def render_tranche_test(us_points, eu_points):

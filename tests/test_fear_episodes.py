@@ -51,3 +51,17 @@ def test_rule_skips_episodes_too_recent_for_all_tranches():
     fg = [60] * 5 + [10] * 12
     fg_pts, px_pts = _scenario(fg, [100] * len(fg))
     assert fe.test_rule(fg_pts, px_pts) == ([], None)
+
+
+def test_current_episode_counts_days_across_short_gaps():
+    fg = [60] * 10 + [20, 18, 30, 30, 15, 12]          # in frica extrema azi, cu o pauza de 2 zile
+    cur = fe.current_episode([(START + timedelta(days=i), v) for i, v in enumerate(fg)])
+    assert cur == {"start": (START + timedelta(days=10)).date(), "days": 6, "value": 12.0, "low": 12.0}
+
+
+def test_current_episode_none_when_not_in_extreme_fear():
+    assert fe.current_episode([(START + timedelta(days=i), v) for i, v in enumerate([10, 12, 40])]) is None
+    assert fe.current_episode([]) is None
+    # o pauza mai lunga decat GAP incepe un episod nou
+    fg = [10] * 3 + [60] * 8 + [20]
+    assert fe.current_episode([(START + timedelta(days=i), v) for i, v in enumerate(fg)])["days"] == 1

@@ -79,11 +79,34 @@ def test_rule(fg_points, prices):
     if not rows:
         return [], None
     diff = np.array([r["rule_vs_first"] for r in rows])
+    rebounds = [r["rebound"] for r in rows if r["rebound"] is not None]
     summary = {"episodes": len(rows), "years": (j.index[-1] - j.index[0]).days / 365.25,
                "median_days": float(np.median([r["days"] for r in rows])),
                "median_min_day": float(np.median([r["min_day"] for r in rows])),
                "median_first_vs_low": float(np.median([r["first_vs_low"] for r in rows])),
                "median_rule_vs_low": float(np.median([r["rule_vs_low"] for r in rows])),
                "median_rule_vs_first": float(np.median(diff)), "mean_rule_vs_first": float(diff.mean()),
-               "rule_better": float((diff < 0).mean()), "best": float(diff.min()), "worst": float(diff.max())}
+               "rule_better": float((diff < 0).mean()), "best": float(diff.min()), "worst": float(diff.max()),
+               "median_rebound": float(np.median(rebounds)) if rebounds else None}
     return rows, summary
+
+
+def current_episode(fg_points, threshold=THRESHOLD, gap=GAP):
+    """Episodul de frica extrema in curs, daca ultima valoare e sub prag: {"start", "days", "value", "low"}
+    (days = cate zile cu valoare de la inceputul episodului, inclusiv azi); altfel None.
+    Pauzele de cel mult `gap` zile peste prag raman in acelasi episod, ca in find_episodes."""
+    if not fg_points:
+        return None
+    pts = sorted(((pd.Timestamp(p[0]).normalize(), float(p[1])) for p in fg_points), key=lambda p: p[0])
+    days, vals = [p[0] for p in pts], [p[1] for p in pts]
+    if vals[-1] >= threshold:
+        return None
+    start = len(vals) - 1
+    i = start - 1
+    while i >= 0:
+        if vals[i] < threshold:
+            start = i
+        elif start - i > gap:
+            break
+        i -= 1
+    return {"start": days[start].date(), "days": len(vals) - start, "value": vals[-1], "low": min(vals[start:])}

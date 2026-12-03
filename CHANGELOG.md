@@ -1,3 +1,8 @@
+## 0.4.105 — 2026-12-03
+
+- Fear & Greed history: the "What followed each zone" tables get a 1 / 2 / 3 year horizon selector.
+- Home page: when the US (CNN) or European Fear & Greed index is in extreme fear (below 25), a notice says how many days the episode has lasted, what history shows about the timing of the low and the rebound, whether VIX / VSTOXX confirms it (above 30) and the next step of the three-tranche rule, with a link to the analysis. "Seen" hides it until the next episode.
+
 ## 0.4.104 — 2026-12-03
 
 - Fear & Greed history: an "Extreme fear" section (`fear_episodes.py`) for the US and Europe: every extreme-fear episode (index below 25) with its length, the day the market hit its low, the drop to the low and the 3-month rebound, plus a test of a three-tranche buying rule (day 1, day 6, day 16 or the exit from extreme fear) against buying everything on day one. Result so far: the low usually comes in the first week or two and the rule is break-even on average (it helps in long episodes, costs a little in short ones).

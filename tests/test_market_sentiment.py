@@ -467,3 +467,55 @@ def test_zone_forward_returns_without_enough_data():
     assert ms.zone_forward_returns([], [(datetime(2021, 1, 1), 1.0)]) == ([], None)
     few = [(datetime(2021, 1, 1) + timedelta(days=i), 1.0) for i in range(10)]
     assert ms.zone_forward_returns([(few[0][0], 50.0)], few) == ([], None)
+
+
+# ---- anunturile de frica extrema de pe pagina principala
+def _fear_now(days_in_fear, n=700):
+    start = datetime(2024, 1, 1)
+    vals = [60.0] * (n - days_in_fear) + [15.0] * days_in_fear
+    fg = [(start + timedelta(days=i), v) for i, v in enumerate(vals)]
+    px = [(start + timedelta(days=i), 100.0 + (i % 50)) for i in range(n)]
+    return fg, px
+
+
+@pytest.mark.parametrize("days,key", [(2, "fg_alert.next_second"), (8, "fg_alert.next_third_short"),
+                                      (12, "fg_alert.next_third_long"), (25, "fg_alert.long_episode")])
+def test_fear_alert_suggests_the_next_tranche(days, key):
+    fg, px = _fear_now(days)
+    text, cur = ms.fear_alert("us", fg, px, [(fg[-1][0], 35.0)], "RO")
+    assert cur["days"] == days and f"ziua {days} a episodului" in text
+    assert ms.t(key, day=6, long=10, third=16) in text
+    assert "VIX este 35, peste 30" in text and ms.t("fg_alert.not_advice") in text
+
+
+def test_fear_alert_none_outside_extreme_fear():
+    fg, px = _fear_now(0)
+    assert ms.fear_alert("eu", fg, px, [], "RO") is None
+
+
+def _alerts_app():
+    import market_sentiment as m
+    m.render_fear_alerts()
+
+
+def test_main_page_alert_shows_until_seen(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    import eu_sentiment
+    import lang_prefs
+    fg, px = _fear_now(3)
+    prefs = {}
+    monkeypatch.setattr(ms, "load_history", lambda: [(d, v, "extreme fear") for d, v in fg])
+    monkeypatch.setattr(eu_sentiment, "history", lambda: [(d, 60.0) for d, _v in fg])   # Europa calma
+    for name in ("load_sp500", "load_stoxx50"):
+        monkeypatch.setattr(ms, name, lambda: px)
+    monkeypatch.setattr(ms, "load_vix", lambda: [(fg[-1][0], 22.0)])
+    monkeypatch.setattr(ms, "load_vstoxx", lambda: [(fg[-1][0], 18.0)])
+    monkeypatch.setattr(lang_prefs, "load_pref", lambda k: prefs.get(k))
+    monkeypatch.setattr(lang_prefs, "save_pref", lambda k, v: prefs.__setitem__(k, v))
+    at = AppTest.from_function(_alerts_app).run(timeout=30)
+    assert not at.exception
+    alerts = [m for m in at.markdown if "gr-fg-alert" in m.value]
+    assert len(alerts) == 1 and "bursa americană" in alerts[0].value and "?page=fear_greed" in alerts[0].value
+    at.button[0].click().run(timeout=30)
+    assert prefs == {"fg_alert_seen_us": str(fg[-3][0].date())}
+    assert not [m for m in at.markdown if "gr-fg-alert" in m.value]                # ascuns pana la episodul urmator
