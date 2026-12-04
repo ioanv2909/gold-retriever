@@ -56,7 +56,8 @@ def test_rule_skips_episodes_too_recent_for_all_tranches():
 def test_current_episode_counts_days_across_short_gaps():
     fg = [60] * 10 + [20, 18, 30, 30, 15, 12]          # in frica extrema azi, cu o pauza de 2 zile
     cur = fe.current_episode([(START + timedelta(days=i), v) for i, v in enumerate(fg)])
-    assert cur == {"start": (START + timedelta(days=10)).date(), "days": 6, "value": 12.0, "low": 12.0}
+    assert cur == {"start": (START + timedelta(days=10)).date(), "days": 6, "value": 12.0, "low": 12.0,
+                   "date": (START + timedelta(days=15)).date()}
 
 
 def test_current_episode_none_when_not_in_extreme_fear():
@@ -73,3 +74,25 @@ def test_market_level_prefers_extreme_fear():
     level, cur = fe.market_level(pts([60, 40, 38, 20]))
     assert level == "extreme" and cur["days"] == 1
     assert fe.market_level(pts([60, 50])) == (None, None)
+
+
+def test_current_episode_has_the_date_of_the_last_value():
+    pts = [(START + timedelta(days=i), v) for i, v in enumerate([60, 20, 18])]
+    assert fe.current_episode(pts)["date"] == (START + timedelta(days=2)).date()
+
+
+def test_last_exit_finds_the_episode_that_just_ended():
+    vals = [60, 40, 20, 30, 18, 35, 50, 52]           # sub 45 de la ziua 1 la ziua 5, iesire in ziua 6
+    pts = [(START + timedelta(days=i), v) for i, v in enumerate(vals)]
+    ext = fe.last_exit(pts, fe.FEAR)
+    assert (ext["start"], ext["end"], ext["days"]) == ((START + timedelta(days=1)).date(), (START + timedelta(days=5)).date(), 5)
+    assert ext["low"] == 18 and ext["value"] == 52 and ext["since"] == 2 and ext["date"] == (START + timedelta(days=7)).date()
+    ext25 = fe.last_exit(pts[:6], fe.THRESHOLD)        # frica extrema s-a incheiat in ziua 4, valoarea acum 35
+    assert ext25["end"] == (START + timedelta(days=4)).date() and ext25["start"] == (START + timedelta(days=2)).date()
+
+
+def test_last_exit_none_while_below_or_never_below():
+    pts = [(START + timedelta(days=i), v) for i, v in enumerate([60, 40, 38])]
+    assert fe.last_exit(pts, fe.FEAR) is None
+    assert fe.last_exit([(START, 60.0), (START + timedelta(days=1), 70.0)], fe.FEAR) is None
+    assert fe.last_exit([], fe.FEAR) is None

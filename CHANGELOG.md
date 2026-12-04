@@ -1,3 +1,9 @@
+## 0.4.112 — 2026-12-04
+
+- Fear & Greed notices and emails now say the date of the value they quote ("40 on 03.12.2026"), so an old reading cannot pass for today's.
+- When a market comes back from extreme fear but is still in fear, the notice says when extreme fear ended, the index low and how far the index has risen since; users who got the extreme fear email get one "out of extreme fear" email per episode.
+- When a market leaves fear (back above 45), the home page shows an "out of fear" notice for 5 trading days (episode dates, length and index low; "Seen" hides it), and users who got the fear email get an "out of fear" email. A market whose data cannot be loaded keeps its state instead of counting as out of fear.
+
 ## 0.4.111 — 2026-12-03
 
 - The container log can go to a network syslog server instead of the local json-file: set `logging: driver: syslog` (with `syslog-address` and `tag: gold-retriever`) in the git-ignored `docker-compose.override.yml`, so errors (failed jobs, tracebacks, API and network errors) show up next to the other devices' logs. `docker logs` still works through the local Docker cache; the full daily log stays in data/logs/. Documented in CLAUDE.md.

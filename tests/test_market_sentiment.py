@@ -553,3 +553,53 @@ def test_guidance_says_invest_monthly_and_extra_money_at_once():
                 "fg_alert.long_episode", "plan.now_fear", "plan.now_extreme_1"):
         assert "rezervă" not in ms.t(key, _lang="RO", day=6, long=10, third=16, market="SUA", start="x")
     assert "bani în plus" in ms.t("fg_alert.fear_step", _lang="RO")
+
+
+def test_alert_title_has_the_date_of_the_value():
+    fg, px = _fear_now(3)
+    _level, text, _cur = ms.fear_alert("us", fg, px, [], "RO")
+    assert f"pe {fg[-1][0]:%d.%m.%Y}, ziua 3" in text
+
+
+def test_fear_alert_says_when_extreme_fear_ended():
+    start = datetime(2024, 1, 1)
+    vals = [60.0] * 690 + [35.0, 20.0, 15.0, 18.0, 31.0, 40.0]
+    fg = [(start + timedelta(days=i), v) for i, v in enumerate(vals)]
+    px = [(start + timedelta(days=i), 100.0 + (i % 50)) for i in range(len(vals))]
+    level, text, _cur = ms.fear_alert("eu", fg, px, [], "RO")
+    assert level == "fear" and f"ultima zi sub 25 a fost {fg[-3][0]:%d.%m.%Y}" in text
+    assert "minimul indicelui: 15" in text and "a urcat la 40" in text
+
+
+def test_exit_alert_text():
+    start = datetime(2024, 1, 1)
+    vals = [60.0, 40.0, 30.0, 20.0, 38.0, 50.0]
+    fg = [(start + timedelta(days=i), v) for i, v in enumerate(vals)]
+    text, ext = ms.exit_alert("eu", fg, "RO")
+    assert "Bursele europene au ieșit din zona de frică" in text and f"50 pe {fg[-1][0]:%d.%m.%Y}" in text
+    assert "4 zile" in text and "minimul indicelui a fost 20" in text and ext["since"] == 1
+    assert ms.exit_alert("eu", fg[:5], "RO") is None
+
+
+@pytest.mark.parametrize("calm_days,shown", [(2, True), (8, False)])
+def test_main_page_shows_a_recent_exit(monkeypatch, calm_days, shown):
+    from streamlit.testing.v1 import AppTest
+    import eu_sentiment
+    import lang_prefs
+    start = datetime(2024, 1, 1)
+    vals = [60.0] * 50 + [35.0] * 10 + [55.0] * calm_days
+    fg = [(start + timedelta(days=i), v) for i, v in enumerate(vals)]
+    prefs = {}
+    monkeypatch.setattr(ms, "load_history", lambda: [(d, 60.0, "greed") for d, _v in fg])     # SUA calma
+    monkeypatch.setattr(eu_sentiment, "history", lambda: fg)
+    monkeypatch.setattr(lang_prefs, "load_pref", lambda k: prefs.get(k))
+    monkeypatch.setattr(lang_prefs, "save_pref", lambda k, v: prefs.__setitem__(k, v))
+    at = AppTest.from_function(_alerts_app).run(timeout=30)
+    assert not at.exception
+    alerts = [m for m in at.markdown if "gr-fg-alert" in m.value]
+    assert len(alerts) == (1 if shown else 0)
+    if shown:
+        assert "au ieșit din zona de frică" in alerts[0].value
+        at.button[0].click().run(timeout=30)
+        assert prefs == {"fg_alert_seen_eu_exit": str(fg[50][0].date())}
+        assert not [m for m in at.markdown if "gr-fg-alert" in m.value]

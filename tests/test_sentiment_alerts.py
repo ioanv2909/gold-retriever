@@ -17,8 +17,12 @@ def test_to_send_new_episode_then_escalation_then_quiet():
     assert out == []
     out, state = sa.to_send([_alert("us", "extreme")], state)                    # mai grav: email
     assert [a[1] for a in out] == ["extreme"] and state["us"]["level"] == "extreme"
-    out, state = sa.to_send([_alert("us", "fear")], state)                       # inapoi la frica: nimic
-    assert out == [] and state["us"]["level"] == "extreme"
+    out, state = sa.to_send([_alert("us", "fear")], state)                       # inapoi la frica: iesire din extrema
+    assert [a[1] for a in out] == ["extreme_exit"] and state["us"]["level"] == "extreme"
+    out, state = sa.to_send([_alert("us", "extreme")], state)                    # din nou extrema, acelasi episod: nimic
+    assert out == []
+    out, state = sa.to_send([_alert("us", "fear")], state)                       # a doua revenire: nimic
+    assert out == [] and state["us"]["extreme_exit"] is True
     out, state = sa.to_send([], state)                                           # iesire din frica: starea dispare
     assert out == [] and state == {}
     out, _ = sa.to_send([_alert("us", "fear", "2026-12-20", "2026-12-20")], state)   # episod nou: email din nou
@@ -72,3 +76,43 @@ def test_failed_send_is_retried(mail, monkeypatch):
     assert sa.check_and_notify("ana", alerts=[_alert("eu", "fear")]) == 0
     monkeypatch.setattr(notify, "notify", lambda *a, **k: True)
     assert sa.check_and_notify("ana", alerts=[_alert("eu", "fear")]) == 1
+
+
+def _exit(region, start="2026-11-10"):
+    return (region, "**exit** text", {"start": date.fromisoformat(start), "since": 1})
+
+
+def test_exit_email_only_after_an_announced_entry():
+    out, state = sa.to_send([_alert("eu", "fear")], {}, exits=[])
+    out, state = sa.to_send([], state, exits=[_exit("eu")])                      # iesire din frica: email
+    assert [(a[0], a[1]) for a in out] == [("eu", "exit")] and state == {}
+    out, state = sa.to_send([], state, exits=[_exit("eu")])                      # deja anuntat: nimic
+    assert out == [] and state == {}
+    out, _ = sa.to_send([], {}, exits=[_exit("us")])                             # intrare neanuntata: fara email
+    assert out == []
+
+
+def test_missing_market_data_keeps_the_state():
+    _out, state = sa.to_send([_alert("us", "extreme")], {}, exits=[])
+    out, state2 = sa.to_send([], state, exits=[])                                # SUA lipseste din ambele: date lipsa
+    assert out == [] and state2 == state
+
+
+def test_check_and_notify_sends_the_way_out(mail):
+    prefs, sent = mail
+    assert sa.check_and_notify("ana", alerts=[_alert("eu", "extreme")], exits=[]) == 1
+    assert sa.check_and_notify("ana", alerts=[_alert("eu", "fear")], exits=[]) == 1
+    assert sent[-1][1] == "Bursele europene au ieșit din frica extremă"
+    assert sa.check_and_notify("ana", alerts=[], exits=[_exit("eu")]) == 1
+    assert sent[-1][1] == "Bursele europene au ieșit din zona de frică" and "**" not in sent[-1][2]
+    assert sa.check_and_notify("ana", alerts=[], exits=[_exit("eu")]) == 0
+
+
+def test_failed_exit_email_is_retried(mail, monkeypatch):
+    import notify
+    prefs, sent = mail
+    assert sa.check_and_notify("ana", alerts=[_alert("us", "fear")], exits=[]) == 1
+    monkeypatch.setattr(notify, "notify", lambda *a, **k: False)
+    assert sa.check_and_notify("ana", alerts=[], exits=[_exit("us")]) == 0
+    monkeypatch.setattr(notify, "notify", lambda *a, **k: True)
+    assert sa.check_and_notify("ana", alerts=[], exits=[_exit("us")]) == 1

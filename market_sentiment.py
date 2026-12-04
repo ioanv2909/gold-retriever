@@ -503,7 +503,14 @@ def fear_alert(region, fg_points, prices, vol_points, lang_now=None):
     if vol_points and vol_points[-1][1] > ALERT_VOL:
         vol = tl("fg_alert.vol", name="VIX" if region == "us" else "VSTOXX", value=f"{vol_points[-1][1]:.0f}",
                  limit=ALERT_VOL)
-    title = tl(f"fg_alert.{level}_{region}", value=f"{cur['value']:.0f}", day=d, start=f"{cur['start']:%d.%m.%Y}")
+    title = tl(f"fg_alert.{level}_{region}", value=f"{cur['value']:.0f}", day=d, start=f"{cur['start']:%d.%m.%Y}",
+               asof=f"{cur['date']:%d.%m.%Y}")
+    if level == "fear":
+        # frica extrema s-a incheiat in acest episod de frica: spunem cand si cat a urcat indicele de atunci
+        ext = fe.last_exit(fg_points, fe.THRESHOLD)
+        if ext and ext["end"] >= cur["fear_start"]:
+            title += tl("fg_alert.extreme_ended", end=f"{ext['end']:%d.%m.%Y}", low=f"{ext['low']:.0f}",
+                        value=f"{cur['value']:.0f}")
     if level == "extreme":
         _rows, s = fe.test_rule(fg_points, prices)
         if d < fe.SECOND:
@@ -546,29 +553,74 @@ def market_alerts(lang_now=None):
     return out
 
 
-def render_fear_alerts():
-    """Pagina principala: un anunt pe piata (SUA, Europa) cand indicele Fear & Greed e in frica sau frica extrema.
-    "Am vazut" il ascunde pana la urmatorul episod sau pana la trecerea in frica extrema (preferinta per utilizator)."""
+def exit_alert(region, fg_points, lang_now=None):
+    """Anuntul "piata a iesit din zona de frica" (ultima valoare peste 45 dupa un episod de frica): (text, episod)
+    sau None. episod = fear_episodes.last_exit (start, end, days, low, value, date, since)."""
+    import fear_episodes as fe
+
+    def tl(key, **kw):
+        return t(key, _lang=lang_now, **kw) if lang_now else t(key, **kw)
+    ext = fe.last_exit(fg_points, fe.FEAR)
+    if not ext:
+        return None
+    text = tl(f"fg_alert.exit_{region}", value=f"{ext['value']:.0f}", asof=f"{ext['date']:%d.%m.%Y}",
+              days=ext["days"], start=f"{ext['start']:%d.%m.%Y}", end=f"{ext['end']:%d.%m.%Y}", low=f"{ext['low']:.0f}")
+    return text + tl("fg_alert.exit_note", gap=fe.GAP), ext
+
+
+def market_exits(lang_now=None):
+    """Pietele care nu mai sunt in frica, cu ultimul episod de frica incheiat: [(region, text, episod)].
+    O piata fara date nu apare (emailul de iesire nu are voie sa plece dintr-o eroare de date)."""
+    import eu_sentiment
+    import fear_episodes as fe
+    out = []
+    for region, load in (("us", load_history), ("eu", lambda: [(d, v) for d, v in eu_sentiment.history()])):
+        try:
+            fg_points = [(p[0], p[1]) for p in load()]
+            if not fg_points or fe.market_level(fg_points)[0]:
+                continue
+            res = exit_alert(region, fg_points, lang_now)
+        except Exception:
+            res = None
+        if res:
+            out.append((region,) + res)
+    return out
+
+
+def _alert_card(region, icon, text, seen_key, on_seen):
+    """Un anunt pe pagina principala (culoarea pietei) cu butonul "Am vazut"."""
     import html
     import re
+    color = {"us": US_COLOR, "eu": EU_COLOR}[region]
+    r_, g_, b_ = (int(color[i:i + 2], 16) for i in (1, 3, 5))
+    body = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", html.escape(text))
+    body += f' · <a href="?page={HISTORY_PAGE}" target="_self">{html.escape(t("fg_alert.details"))} ›</a>'
+    c1, c2 = st.columns([6, 1], vertical_alignment="center")
+    c1.markdown(f'<div class="gr-fg-alert" style="background:rgba({r_},{g_},{b_},0.18);border-left:4px solid {color};'
+                f'border-radius:0.5rem;padding:0.75rem 1rem;line-height:1.5">{icon} {body}</div>',
+                unsafe_allow_html=True)
+    if c2.button(t("alert.seen"), key=seen_key, width="stretch"):
+        on_seen()
+        st.rerun()
+
+
+def render_fear_alerts():
+    """Pagina principala: un anunt pe piata (SUA, Europa) cand indicele Fear & Greed e in frica sau frica extrema.
+    "Am vazut" il ascunde pana la urmatorul episod sau pana la trecerea in frica extrema (preferinta per utilizator).
+    Dupa iesirea din frica (peste 45) apare cateva zile de bursa (fear_episodes.GAP) anuntul de iesire."""
+    import fear_episodes as fe
     from lang_prefs import load_pref, save_pref
-    colors = {"us": US_COLOR, "eu": EU_COLOR}
     for region, level, text, cur in market_alerts():
         pref = f"fg_alert_seen_{region}_{level}"
         if load_pref(pref) == str(cur["start"]):
             continue
-        color = colors[region]
-        r_, g_, b_ = (int(color[i:i + 2], 16) for i in (1, 3, 5))
-        body = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", html.escape(text))
-        body += f' · <a href="?page={HISTORY_PAGE}" target="_self">{html.escape(t("fg_alert.details"))} ›</a>'
-        c1, c2 = st.columns([6, 1], vertical_alignment="center")
-        icon = "😨" if level == "extreme" else "😟"
-        c1.markdown(f'<div class="gr-fg-alert" style="background:rgba({r_},{g_},{b_},0.18);border-left:4px solid {color};'
-                    f'border-radius:0.5rem;padding:0.75rem 1rem;line-height:1.5">{icon} {body}</div>',
-                    unsafe_allow_html=True)
-        if c2.button(t("alert.seen"), key=f"fg_alert_seen_{region}_{level}_{cur['start']}", width="stretch"):
-            save_pref(pref, str(cur["start"]))
-            st.rerun()
+        _alert_card(region, "😨" if level == "extreme" else "😟", text, f"{pref}_{cur['start']}",
+                    lambda p=pref, v=str(cur["start"]): save_pref(p, v))
+    for region, text, ext in market_exits():
+        pref = f"fg_alert_seen_{region}_exit"
+        if ext["since"] > fe.GAP or load_pref(pref) == str(ext["start"]):
+            continue
+        _alert_card(region, "🙂", text, f"{pref}_{ext['start']}", lambda p=pref, v=str(ext["start"]): save_pref(p, v))
 
 
 def plan_status(market, fg_points, lang_now=None):

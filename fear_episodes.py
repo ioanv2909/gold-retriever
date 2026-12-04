@@ -105,8 +105,8 @@ def test_rule(fg_points, prices, threshold=THRESHOLD):
 
 
 def current_episode(fg_points, threshold=THRESHOLD, gap=GAP):
-    """Episodul de frica extrema in curs, daca ultima valoare e sub prag: {"start", "days", "value", "low"}
-    (days = cate zile cu valoare de la inceputul episodului, inclusiv azi); altfel None.
+    """Episodul de frica extrema in curs, daca ultima valoare e sub prag: {"start", "days", "value", "low", "date"}
+    (days = cate zile cu valoare de la inceputul episodului, inclusiv azi; date = ziua ultimei valori); altfel None.
     Pauzele de cel mult `gap` zile peste prag raman in acelasi episod, ca in find_episodes."""
     if not fg_points:
         return None
@@ -122,4 +122,33 @@ def current_episode(fg_points, threshold=THRESHOLD, gap=GAP):
         elif start - i > gap:
             break
         i -= 1
-    return {"start": days[start].date(), "days": len(vals) - start, "value": vals[-1], "low": min(vals[start:])}
+    return {"start": days[start].date(), "days": len(vals) - start, "value": vals[-1], "low": min(vals[start:]),
+            "date": days[-1].date()}
+
+
+def last_exit(fg_points, threshold=THRESHOLD, gap=GAP):
+    """Ultimul episod sub prag, cand ultima valoare a iesit peste prag: {"start", "end", "days", "low", "value", "date",
+    "since"} (end = ultima zi sub prag; days = valorile de la start la end; value/date = ultima valoare si ziua ei;
+    since = cate valori au venit dupa end: pana la `gap` episodul se mai poate relua, ca in current_episode).
+    None daca ultima valoare e inca sub prag sau indicele n-a fost niciodata sub prag."""
+    if not fg_points:
+        return None
+    pts = sorted(((pd.Timestamp(p[0]).normalize(), float(p[1])) for p in fg_points), key=lambda p: p[0])
+    days, vals = [p[0] for p in pts], [p[1] for p in pts]
+    if vals[-1] < threshold:
+        return None
+    end = len(vals) - 1
+    while end >= 0 and vals[end] >= threshold:
+        end -= 1
+    if end < 0:
+        return None
+    start = end
+    i = end - 1
+    while i >= 0:
+        if vals[i] < threshold:
+            start = i
+        elif start - i > gap:
+            break
+        i -= 1
+    return {"start": days[start].date(), "end": days[end].date(), "days": end - start + 1,
+            "low": min(vals[start:end + 1]), "value": vals[-1], "date": days[-1].date(), "since": len(vals) - 1 - end}
