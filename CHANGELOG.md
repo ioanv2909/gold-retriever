@@ -1,3 +1,7 @@
+## 0.4.113 — 2026-12-08
+
+- The annual returns table below the history chart shows time-weighted and money-weighted (XIRR) returns, net contributions, and opening and closing values for the selected portfolios in the display currency. The table includes column tooltips, and the grouped bar chart compares portfolio returns with the calendar-year returns of the S&P 500 and FTSE All-World (VWCE.DE) when available.
+
 ## 0.4.112 — 2026-12-04
 
 - Fear & Greed notices and emails now say the date of the value they quote ("40 on 03.12.2026"), so an old reading cannot pass for today's.

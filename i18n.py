@@ -328,6 +328,52 @@ _T = {
         "EN": "Drag the chart to move it in time; the mouse wheel zooms horizontally and the vertical axis fits what is visible; double-click returns to the chosen period.",
     },
     "hist.enlarge": {"RO": "⤢ Mărește graficul", "EN": "⤢ Enlarge chart"},
+    "annual.title": {"RO": "Randament pe an", "EN": "Annual return"},
+    "annual.year": {"RO": "An", "EN": "Year"},
+    "annual.twr": {"RO": "Randamentul tău (time-weighted)", "EN": "Your return (time-weighted)"},
+    "annual.xirr": {"RO": "Randamentul tău (XIRR / money-weighted)", "EN": "Your return (XIRR / money-weighted)"},
+    "annual.contribution": {"RO": "Contribuit", "EN": "Net contribution"},
+    "annual.start": {"RO": "Valoare la început", "EN": "Start value"},
+    "annual.end": {"RO": "Valoare la final", "EN": "End value"},
+    "annual.insufficient": {"RO": "Date insuficiente", "EN": "Insufficient data"},
+    "annual.no_data": {
+        "RO": "Nu există date istorice pentru portofoliile selectate.",
+        "EN": "There is no history for the selected portfolios.",
+    },
+    "annual.year_help": {"RO": "Anul calendaristic.", "EN": "The calendar year."},
+    "annual.twr_help": {
+        "RO": "Cât au performat investițiile tale, independent de cât și când ai depus. Împarte anul la fiecare "
+              "depunere și înlănțuie randamentele. Comparabil direct cu un indice pe aceeași perioadă.",
+        "EN": "How your investments performed regardless of how much or when you contributed. It splits the year "
+              "at each contribution and compounds the returns. Directly comparable with an index over the same period.",
+    },
+    "annual.xirr_help": {
+        "RO": "Randamentul efectiv anualizat al banilor tăi, ținând cont de suma și momentul fiecărei contribuții. "
+              "Dacă ai nimerit bine momentele, e mai mare decât time-weighted; altfel, mai mic.",
+        "EN": "The annualized return on your money, accounting for the amount and timing of each contribution. "
+              "Good timing raises it above the time-weighted return; poor timing lowers it.",
+    },
+    "annual.benchmark_help": {
+        "RO": "Randamentul calendaristic al indicelui în acel an (în moneda de afișare), pentru comparație.",
+        "EN": "The index's calendar-year return in the display currency, for comparison.",
+    },
+    "annual.contribution_help": {
+        "RO": "Cât ai depus/investit net în acel an (fără câștigul din piață).",
+        "EN": "How much you contributed or invested net that year, excluding market gains.",
+    },
+    "annual.start_help": {
+        "RO": "Ultima valoare disponibilă înaintea anului sau prima observație din an.",
+        "EN": "The last value available before the year, or the first observation in the year.",
+    },
+    "annual.end_help": {
+        "RO": "Ultima valoare observată în acel an.", "EN": "The last value observed in that year.",
+    },
+    "annual.help": {
+        "RO": "TWR folosește istoricul disponibil. XIRR atribuie valorile de deschidere și închidere zilelor de "
+              "1 ianuarie și 31 decembrie, inclusiv în anii parțiali. Indicii acoperă ani calendaristici încheiați.",
+        "EN": "TWR uses the available history. XIRR dates the opening and closing values January 1 and December 31, "
+              "including in partial years. Benchmarks cover completed calendar years.",
+    },
     "main.cash_xtb": {"RO": "Cash XTB: {items} · total {total} {ccy}", "EN": "XTB cash: {items} · total {total} {ccy}"},
     "main.cash_t212": {"RO": "Cash T212", "EN": "T212 cash"},
     "main.cash_acct": {"RO": "Cash {label}", "EN": "{label} cash"},

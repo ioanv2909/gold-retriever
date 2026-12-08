@@ -1,6 +1,7 @@
 import os
 from datetime import datetime, timedelta
 
+from annual_returns import history_records
 from core import load_json_file, update_json_file
 from portfolio_model import fx
 from t212_api import load_cached_snapshot
@@ -157,28 +158,7 @@ def multi_history_records(portfolios, display_ccy, *, include_cost_basis=False):
     portfolios = list(portfolios or [])
     if not portfolios:
         return []
-    out = []
-    for p in _merged_history():
-        entries = p.get("entries") or {}
-        if any(x not in entries for x in portfolios):
-            continue
-        rates = _complete_rates(p.get("rates") or {}, {display_ccy} | {entries[x].get("ccy") for x in portfolios})
-        if display_ccy not in rates:
-            continue
-        rd = rates[display_ccy] or 1.0
-        val = cost = 0.0
-        ok = True
-        for label in portfolios:
-            e = entries[label]
-            rc = rates.get(e["ccy"])
-            if rc is None:
-                ok = False
-                break
-            val += e["value"] * rc / rd
-            cost += e["cost"] * rc / rd
-        if ok:
-            record = {"ts": p["ts"], "date": p["ts"][:10], "market_value": round(val, 2), "invested": round(cost, 2)}
-            if include_cost_basis:
-                record["cost_basis"] = tuple((entries[label]["ccy"], entries[label]["cost"]) for label in portfolios)
-            out.append(record)
-    return out
+    return history_records(
+        _merged_history(), portfolios, display_ccy,
+        complete_rates=_complete_rates, include_cost_basis=include_cost_basis,
+    )

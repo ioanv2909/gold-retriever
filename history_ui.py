@@ -9,6 +9,7 @@ import notice
 
 import mobile
 import privacy
+from annual_returns import annual_returns_from_records
 from history_multi import multi_history_records, to_local
 from core import load_portfolio_history
 from i18n import t, x as _tx
@@ -34,7 +35,7 @@ _BENCHMARKS = {
 
 
 @st.cache_data(ttl=900, show_spinner=False)
-def benchmark_prices(line, range_choice, ccy):
+def benchmark_prices(line, range_choice, ccy, *, require_historical_fx=False):
     """Benchmark prices in the display currency, indexed in local time."""
     symbol, source_ccy = _BENCHMARKS[line]
     if not YFINANCE_AVAILABLE:
@@ -52,7 +53,16 @@ def benchmark_prices(line, range_choice, ccy):
                     yf.Ticker(f"{source_ccy}{ccy}=X").history(period=period, interval=interval, timeout=10)["Close"])
             except Exception:
                 pass
-            if fx is not None and not fx.empty:
+            if require_historical_fx:
+                if fx is None or fx.empty:
+                    return None
+                fx.index = fx.index.normalize()
+                fx = fx[~fx.index.duplicated(keep="last")]
+                aligned_fx = fx.reindex(px.index.normalize(), method="ffill", tolerance=pd.Timedelta(days=7))
+                px = (px * aligned_fx.to_numpy()).dropna()
+                if px.empty:
+                    return None
+            elif fx is not None and not fx.empty:
                 px = px * benchmark.align(px.index, fx).to_numpy()
             else:
                 px = px * float(_fx(source_ccy, ccy) or 1.0)
@@ -129,11 +139,82 @@ def profit_sparkline(x, y, ccy):
     return fig
 
 
+def _render_annual_returns(records, display_ccy):
+    st.subheader(t("annual.title"))
+    if not records:
+        st.caption(t("annual.no_data"))
+        return
+
+    def closes(line):
+        prices = benchmark_prices(line, "Max", display_ccy, require_historical_fx=True)
+        if prices is not None:
+            yield from ((ts.date().isoformat(), price) for ts, price in prices.items())
+
+    rows = annual_returns_from_records(
+        records, benchmark_prices=closes("sp500"), all_world_prices=closes("ftse_all_world"),
+    )
+    series = (
+        ("twr", "annual.twr", "annual.twr_help", "value"),
+        ("xirr", "annual.xirr", "annual.xirr_help", "invested"),
+        ("sp500", "hist.line.sp500", "annual.benchmark_help", "sp500"),
+        ("all_world", "hist.line.ftse_all_world", "annual.benchmark_help", "ftse_all_world"),
+    )
+    columns = {
+        "year": st.column_config.TextColumn(t("annual.year"), help=t("annual.year_help")),
+    }
+    for key, label, help_key, _ in series:
+        columns[key] = st.column_config.TextColumn(t(label), help=t(help_key))
+    for key in ("contribution", "start", "end"):
+        columns[key] = st.column_config.TextColumn(t(f"annual.{key}"), help=t(f"annual.{key}_help"))
+
+    table = []
+    for row in rows:
+        cells = {"year": str(row["year"])}
+        for key, _, _, _ in series:
+            value = row[key]
+            missing = t("annual.insufficient") if key in ("twr", "xirr") else "—"
+            cells[key] = missing if value is None else f"{value:+.1%}"
+        cells.update({
+            "contribution": _mask(f'{row["contribution"]:+,.2f} {display_ccy}'),
+            "start": _mask(f'{row["start_value"]:,.2f} {display_ccy}'),
+            "end": _mask(f'{row["end_value"]:,.2f} {display_ccy}'),
+        })
+        table.append(cells)
+    st.dataframe(pd.DataFrame(table), column_config=columns, hide_index=True, width="stretch")
+    st.caption(t("annual.help"))
+
+    chart_rows = [row for row in rows if row["twr"] is not None and row["xirr"] is not None]
+    if not chart_rows:
+        return
+    fig = go.Figure()
+    for key, label, _, color in series:
+        fig.add_trace(go.Bar(
+            x=[str(row["year"]) for row in chart_rows],
+            y=[row[key] for row in chart_rows],
+            name=t(label), marker_color=_LINE_COLORS[color], hovertemplate="%{y:+.1%}",
+        ))
+    fig.update_layout(
+        barmode="group", hovermode="x unified", height=300,
+        margin=dict(l=10, r=10, t=10, b=10),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+    )
+    fig.update_xaxes(type="category")
+    fig.update_yaxes(tickformat=".0%")
+    mobile.plotly_chart(fig, width="stretch", key="annual_returns_chart")
+
+
 def render_history(sel_portfolios, display_ccy, native, compact, right_extra, market_rows=None):
     """Graficul istoric cu alegerea perioadei; right_extra() se randeaza la final in coloana din dreapta.
     market_rows: pozitiile afisate; sub axa X apar intervalele in care sunt deschise bursele lor.
     Intoarce True daca graficul a fost afisat (altfel istoricul abia se aduna)."""
-    portfolio_history = multi_history_records(sel_portfolios, display_ccy)
+    records = multi_history_records(sel_portfolios, display_ccy)
+    chart_shown = _render_history_chart(records, display_ccy, native, compact, right_extra, market_rows)
+    _render_annual_returns(records, display_ccy)
+    return chart_shown
+
+
+def _render_history_chart(portfolio_history, display_ccy, native, compact, right_extra, market_rows):
     if native and len(portfolio_history) < 2:
         portfolio_history = load_portfolio_history()
     if len(portfolio_history) < 2:
