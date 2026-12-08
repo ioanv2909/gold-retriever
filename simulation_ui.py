@@ -5,11 +5,12 @@ import plotly.graph_objects as go
 import streamlit as st
 
 import mobile
+import notice
 import privacy
 from core import load_config
 from history_multi import current_portfolio_entries
 from holdings_ui import _fmt
-from i18n import lang_button, t
+from i18n import lang, lang_button, t
 from lang_prefs import load_pref, save_pref
 from simulation import project
 from t212_api import fetch_account_currency, fetch_fx_rate
@@ -97,6 +98,7 @@ def _render_inputs(me, display_ccy):
         left.number_input(t("sim.annual_withdrawal", ccy=display_ccy), min_value=0.0,
                           value=None, step=100.0, format="%.2f", key=widget_key("annual_withdrawal"),
                           placeholder=t("sim.withdrawal_auto"), help=t("sim.annual_withdrawal_help"))
+        withdrawal_details = left.container()
         right.number_input(t("sim.withdrawal_years"), min_value=1, max_value=100,
                            key=widget_key("withdrawal_years"), help=t("sim.withdrawal_years_help"))
         st.checkbox(t("sim.index_withdrawals"), key=widget_key("index_withdrawals"),
@@ -114,10 +116,10 @@ def _render_inputs(me, display_ccy):
     values["start"] = st.session_state[start_key] or 0.0
     if applied or (reset and not unavailable):
         save_pref(pref_key, values)
-    return values
+    return values, withdrawal_details
 
 
-def _render_results(me, values, display_ccy):
+def _render_results(me, values, display_ccy, withdrawal_details):
     def money(amount, decimals=2):
         return _fmt(amount, display_ccy, decimals=decimals, private=True)
 
@@ -129,9 +131,27 @@ def _render_results(me, values, display_ccy):
     args = (values["start"], values["monthly"], contrib_years, wait_years)
     inflation = values["inflation"] / 100
     annual_withdrawal = values["annual_withdrawal"]
-    if withdrawal_years and annual_withdrawal is None:
+    if withdrawal_years:
         opening = project(*args, values["realistic"] / 100, inflation, values["indexed"]).final
-        annual_withdrawal = round(opening * 0.04, 2)
+        balance = money(opening, decimals=0)
+        if annual_withdrawal is None:
+            annual_withdrawal = round(opening * 0.04, 2)
+            withdrawal_details.caption(t("sim.withdrawal_auto_amount",
+                                         amount=money(annual_withdrawal, decimals=0), balance=balance))
+        else:
+            amount = money(annual_withdrawal, decimals=2 if annual_withdrawal % 1 else 0)
+            if opening > 0:
+                percent = annual_withdrawal / opening * 100
+                rate = f"{percent:.1f}"
+                if lang() == "RO":
+                    rate = rate.replace(".", ",")
+                withdrawal_details.caption(t("sim.withdrawal_fixed_rate", amount=amount,
+                                             rate=rate, balance=balance))
+                if percent > 6:
+                    notice.card(t("sim.withdrawal_high_rate"), where=withdrawal_details)
+            else:
+                withdrawal_details.caption(t("sim.withdrawal_rate_unavailable",
+                                             amount=amount, balance=balance))
 
     labels = {
         field: t(f"sim.{field}_label", rate=f"{values[field]:g}%")
@@ -243,4 +263,5 @@ def render_simulation(me, display_ccy):
     if privacy.hidden():
         st.caption(t("sim.hidden"))
         return
-    _render_results(me, _render_inputs(me, display_ccy), display_ccy)
+    values, withdrawal_details = _render_inputs(me, display_ccy)
+    _render_results(me, values, display_ccy, withdrawal_details)

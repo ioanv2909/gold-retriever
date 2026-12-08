@@ -64,6 +64,22 @@ _T = {
                             "EN": "Add withdrawals after the waiting period."},
     "sim.annual_withdrawal": {"RO": "Retragere anuală ({ccy})", "EN": "Annual withdrawal ({ccy})"},
     "sim.withdrawal_auto": {"RO": "Automat (4%)", "EN": "Automatic (4%)"},
+    "sim.withdrawal_auto_amount": {
+        "RO": "≈ {amount}/an (4% din {balance}, soldul la începutul pensiei în scenariul realist)",
+        "EN": "≈ {amount}/year (4% of {balance}, the opening retirement balance in the realistic scenario)",
+    },
+    "sim.withdrawal_fixed_rate": {
+        "RO": "{amount}/an ≈ {rate}% din {balance} (soldul la începutul pensiei în scenariul realist)",
+        "EN": "{amount}/year ≈ {rate}% of {balance} (the opening retirement balance in the realistic scenario)",
+    },
+    "sim.withdrawal_rate_unavailable": {
+        "RO": "{amount}/an · Procent: — (soldul la începutul pensiei în scenariul realist este {balance})",
+        "EN": "{amount}/year · Rate: — (the opening retirement balance in the realistic scenario is {balance})",
+    },
+    "sim.withdrawal_high_rate": {
+        "RO": "La această rată de retragere, banii s-ar putea epuiza mai repede.",
+        "EN": "At this withdrawal rate, your money may run out sooner.",
+    },
     "sim.annual_withdrawal_help": {
         "RO": "Suma retrasă în primul an. Câmpul gol folosește 4% din soldul inițial la pensie al scenariului realist.",
         "EN": "Amount withdrawn in year one. Leave blank to use 4% of the realistic scenario's opening retirement balance.",

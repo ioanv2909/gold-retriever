@@ -1,3 +1,7 @@
+## 0.4.118 — 2026-12-08
+
+- The annual retirement withdrawal field shows the amount calculated at the automatic 4% rate or the rate implied by an entered amount. Both use the opening retirement balance in the realistic scenario. An entered rate above 6% shows a reminder that funds may run out sooner.
+
 ## 0.4.117 — 2026-12-08
 
 - The projection chart uses the full timeline through the final retirement year, with a single balance at the start of withdrawals. A dotted Contributed line shows total deposits, including the starting amount and optional inflation indexing, and stays flat after contributions end. Its visibility is enabled by default and saved per user.
