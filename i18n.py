@@ -62,6 +62,27 @@ _T = {
     "sim.retirement": {"RO": "Adaugă retragere la pensie", "EN": "Add retirement withdrawals"},
     "sim.retirement_help": {"RO": "Adaugă retrageri după perioada de așteptare.",
                             "EN": "Add withdrawals after the waiting period."},
+    "sim.withdrawal_mode": {"RO": "Mod retragere", "EN": "Withdrawal mode"},
+    "sim.withdrawal_mode_fixed": {"RO": "Sumă fixă", "EN": "Fixed amount"},
+    "sim.withdrawal_mode_zero": {"RO": "Termin pe 0", "EN": "Finish at zero"},
+    "sim.withdrawal_mode_contributed": {
+        "RO": "Termin pe suma contribuită (ajustată la inflație)",
+        "EN": "Finish with inflation-adjusted contributions",
+    },
+    "sim.withdrawal_target_result": {
+        "RO": "Poți retrage ≈ {monthly}/lună ({annual}/an, procent anual din soldul la pensie {rate}) "
+              "ca să închei cu {target} în scenariul realist.",
+        "EN": "You can withdraw ≈ {monthly}/month ({annual}/year, annual share of the retirement balance {rate}) "
+              "to finish with {target} in the realistic scenario.",
+    },
+    "sim.withdrawal_target_unreachable": {
+        "RO": "Scenariul realist nu poate atinge ținta de {target} nici cu retrageri zero.",
+        "EN": "The realistic scenario falls short of the {target} target even with zero withdrawals.",
+    },
+    "sim.withdrawal_target_contributed": {
+        "RO": "suma contribuită ajustată la inflație ({amount})",
+        "EN": "inflation-adjusted contributions ({amount})",
+    },
     "sim.monthly_withdrawal": {"RO": "Retragere lunară ({ccy})", "EN": "Monthly withdrawal ({ccy})"},
     "sim.annual_withdrawal_percent": {"RO": "Procent anual (%)", "EN": "Annual percentage (%)"},
     "sim.withdrawal_amounts": {

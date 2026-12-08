@@ -81,3 +81,30 @@ def project(start, monthly, contrib_years, wait_years, annual_return, inflation=
         depletion_year,
         tuple(contributed_values) + (contributed,) * withdrawal_years,
     )
+
+
+def solve_withdrawal(start, monthly, contrib_years, wait_years, annual_return, inflation,
+                     index_contributions, withdrawal_years, index_withdrawals, target_end):
+    """Return the initial annual withdrawal, or None if the target is unreachable."""
+    def run(annual_withdrawal):
+        return project(start, monthly, contrib_years, wait_years, annual_return, inflation,
+                       index_contributions, annual_withdrawal=annual_withdrawal,
+                       withdrawal_years=withdrawal_years, index_withdrawals=index_withdrawals)
+
+    baseline = run(0.0)
+    if target_end == baseline.final:
+        return 0.0
+    if target_end < 0 or target_end > baseline.final or not withdrawal_years:
+        return None
+
+    low, high = 0.0, baseline.withdrawal_values[0]
+    # Zero is a plateau because project clamps the balance on depletion.
+    # Find its lower edge to empty the account in the final year.
+    while True:
+        mid = low + (high - low) / 2
+        if mid == low or mid == high:
+            return high
+        if run(mid).final > target_end:
+            low = mid
+        else:
+            high = mid

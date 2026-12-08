@@ -1,3 +1,7 @@
+## 0.4.120 — 2026-12-08
+
+- The retirement withdrawal mode is saved per user and display currency. Choose a fixed amount or calculate the withdrawal that leaves zero or inflation-adjusted contributions at the end of the realistic scenario. Calculated modes show the monthly amount and annual percentage and compare all scenarios using the same withdrawal.
+
 ## 0.4.119 — 2026-12-08
 
 - Retirement projections now link an editable monthly withdrawal amount and annual percentage using the realistic scenario's opening retirement balance. Both fields are saved per user and display currency. Existing annual amounts carry over as their monthly equivalent, and the projection applies twelve monthly amounts at the start of each retirement year.

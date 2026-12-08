@@ -1,6 +1,41 @@
 import unittest
 
-from simulation import annual_percent_from_monthly, monthly_withdrawal_from_percent, project
+from simulation import annual_percent_from_monthly, monthly_withdrawal_from_percent, project, solve_withdrawal
+
+
+class SolveWithdrawalTests(unittest.TestCase):
+    def test_zero_target_depletes_at_the_end(self):
+        args = (12_000, 0, 0, 0, 0.0, 0.1, False)
+        annual = solve_withdrawal(*args, 3, True, 0)
+        self.assertAlmostEqual(annual, 12_000 / (1 + 1.1 + 1.21), places=7)
+        result = project(*args, annual_withdrawal=annual, withdrawal_years=3)
+        self.assertEqual(result.final, 0)
+        self.assertEqual(result.depletion_year, 3)
+        self.assertGreater(result.withdrawal_values[-2], 0)
+
+    def test_inflation_adjusted_contributed_target(self):
+        args = (10_000, 100, 2, 3, 0.08, 0.025, True)
+        contributed = 10_000 + 12 * 100 + 12 * 100 * 1.025
+        target = contributed * 1.025 ** (2 + 3 + 10)
+        annual = solve_withdrawal(*args, 10, True, target)
+        self.assertGreater(annual, 0)
+        result = project(*args, annual_withdrawal=annual, withdrawal_years=10)
+        self.assertAlmostEqual(result.final, target, places=7)
+        self.assertIsNone(result.depletion_year)
+
+    def test_higher_target_requires_lower_withdrawal(self):
+        args = (12_000, 0, 0, 0, 0.05, 0.025, False)
+        large_withdrawal = solve_withdrawal(*args, 4, False, 2_000)
+        small_withdrawal = solve_withdrawal(*args, 4, False, 5_000)
+        self.assertGreater(large_withdrawal, small_withdrawal)
+        result = project(*args, annual_withdrawal=small_withdrawal, withdrawal_years=4, index_withdrawals=False)
+        self.assertAlmostEqual(result.final, 5_000, places=7)
+
+    def test_unreachable_target_and_target_reached_without_withdrawals(self):
+        args = (12_000, 0, 0, 0, 0.0, 0.025, False)
+        self.assertIsNone(solve_withdrawal(*args, 3, False, 13_000))
+        self.assertEqual(solve_withdrawal(*args, 3, False, 12_000), 0)
+        self.assertIsNone(solve_withdrawal(*args, 0, False, 0))
 
 
 class WithdrawalConversionTests(unittest.TestCase):
