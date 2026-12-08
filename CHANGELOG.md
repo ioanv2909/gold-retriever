@@ -1,3 +1,8 @@
+## 0.4.115 — 2026-12-08
+
+- Projection can include retirement withdrawals after the waiting period, with an editable annual amount, duration, and optional inflation indexing. The chart marks when withdrawals begin, and each scenario shows its final balance and the year funds run out, if applicable. An automatic first withdrawal uses 4% of the realistic scenario's opening retirement balance.
+- Annual returns can be displayed as lines or grouped horizontal bars with the same four independent series controls. The chart type is saved per user.
+
 ## 0.4.114 — 2026-12-08
 
 - Added Projection to the user menu and annual returns section. Start with the current portfolio value or a custom amount, compare editable returns during and after monthly contributions, and see nominal and inflation-adjusted results. Projection inputs are saved per user and display currency when submitted.

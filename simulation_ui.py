@@ -18,6 +18,8 @@ _DEFAULTS = {
     "monthly": 1000.0, "contrib_years": 5, "wait_years": 10,
     "low": 5.0, "realistic": 7.0, "high": 10.0, "custom": None,
     "inflation": 2.5, "indexed": False,
+    "retirement": False, "annual_withdrawal": None, "withdrawal_years": 25,
+    "index_withdrawals": True,
 }
 _RESULT_COLUMNS = ("scenario", "contribution_end", "final", "contributed", "multiple", "real_final")
 _COLORS = ("#4da3ff", "#1baf7a", "#b78cff", "#ff9f43")
@@ -90,6 +92,15 @@ def _render_inputs(me, display_ccy):
         st.number_input(t("sim.inflation"), min_value=-99.0, max_value=100.0,
                         step=0.1, format="%.2f", key=widget_key("inflation"))
         st.checkbox(t("sim.indexed"), key=widget_key("indexed"))
+        st.checkbox(t("sim.retirement"), key=widget_key("retirement"), help=t("sim.retirement_help"))
+        left, right = st.columns(2)
+        left.number_input(t("sim.annual_withdrawal", ccy=display_ccy), min_value=0.0,
+                          value=None, step=100.0, format="%.2f", key=widget_key("annual_withdrawal"),
+                          placeholder=t("sim.withdrawal_auto"), help=t("sim.annual_withdrawal_help"))
+        right.number_input(t("sim.withdrawal_years"), min_value=1, max_value=100,
+                           key=widget_key("withdrawal_years"), help=t("sim.withdrawal_years_help"))
+        st.checkbox(t("sim.index_withdrawals"), key=widget_key("index_withdrawals"),
+                    help=t("sim.index_withdrawals_help"))
         apply_col, current_col = st.columns(2)
         applied = apply_col.form_submit_button(t("sim.calculate"), type="primary")
         reset = current_col.form_submit_button(t("sim.current"), on_click=use_current)
@@ -112,7 +123,15 @@ def _render_results(values, display_ccy):
 
     contrib_years = values["contrib_years"]
     wait_years = values["wait_years"]
-    total_years = contrib_years + wait_years
+    retirement_start = contrib_years + wait_years
+    withdrawal_years = values["withdrawal_years"] if values["retirement"] else 0
+    total_years = retirement_start + withdrawal_years
+    args = (values["start"], values["monthly"], contrib_years, wait_years)
+    inflation = values["inflation"] / 100
+    annual_withdrawal = values["annual_withdrawal"]
+    if withdrawal_years and annual_withdrawal is None:
+        opening = project(*args, values["realistic"] / 100, inflation, values["indexed"]).final
+        annual_withdrawal = round(opening * 0.04, 2)
     rows = []
     fig = go.Figure()
     for field, color in zip(("low", "realistic", "high", "custom"), _COLORS):
@@ -121,33 +140,51 @@ def _render_results(values, display_ccy):
             continue
         rate_label = f"{rate:g}%"
         label = t(f"sim.{field}_label", rate=rate_label)
-        result = project(values["start"], values["monthly"], contrib_years, wait_years, rate / 100,
-                         values["inflation"] / 100, values["indexed"])
-        rows.append({
+        result = project(*args, rate / 100, inflation, values["indexed"],
+                         annual_withdrawal=annual_withdrawal or 0.0, withdrawal_years=withdrawal_years,
+                         index_withdrawals=values["index_withdrawals"])
+        row = {
             "scenario": label,
             "contribution_end": money(result.contribution_end),
             "final": money(result.final),
             "contributed": money(result.contributed),
             "multiple": "—" if result.multiple is None else f"{result.multiple:.2f}×",
             "real_final": money(result.real_final),
-        })
+        }
+        if withdrawal_years:
+            row["withdrawal_outcome"] = (
+                t("sim.withdrawal_depleted", year=result.depletion_year)
+                if result.depletion_year is not None
+                else t("sim.withdrawal_survives", years=withdrawal_years)
+            )
+        rows.append(row)
         if field == "realistic":
-            st.write(t("sim.summary", paid=money(result.contributed, 0), final=money(result.final, 0),
-                       real=money(result.real_final, 0)))
+            if withdrawal_years:
+                st.write(t("sim.withdrawal_summary", amount=money(annual_withdrawal),
+                           years=withdrawal_years, rate=rate_label, outcome=row["withdrawal_outcome"],
+                           final=money(result.final)))
+                st.caption(t("sim.withdrawal_guide"))
+            else:
+                st.write(t("sim.summary", paid=money(result.contributed, 0), final=money(result.final, 0),
+                           real=money(result.real_final, 0)))
         fig.add_trace(go.Scatter(
             x=list(range(total_years + 1)), y=result.yearly_values, mode="lines+markers",
             name=label, line=dict(color=color), hovertemplate="%{y:,.2f} " + display_ccy,
         ))
 
+    result_columns = _RESULT_COLUMNS + (("withdrawal_outcome",) if withdrawal_years else ())
     columns = {
         field: st.column_config.TextColumn(t(f"sim.{field}"), help=t(f"sim.{field}_help"))
-        for field in _RESULT_COLUMNS
+        for field in result_columns
     }
-    st.dataframe(rows, column_config=columns, column_order=_RESULT_COLUMNS, hide_index=True, width="stretch")
+    st.dataframe(rows, column_config=columns, column_order=result_columns, hide_index=True, width="stretch")
     st.caption(t("sim.calculation_help"))
 
     fig.add_vline(x=contrib_years, line_dash="dot", annotation_text=t("sim.stop"),
                   annotation_position="top left" if contrib_years else "top right")
+    if withdrawal_years:
+        fig.add_vline(x=retirement_start, line_dash="dashdot", annotation_text=t("sim.withdrawal_start"),
+                      annotation_position="bottom right")
     fig.add_vline(x=total_years, line_dash="dash", annotation_text=t("sim.finish"),
                   annotation_position="bottom left" if total_years else "bottom right")
     fig.update_layout(

@@ -57,3 +57,54 @@ class ProjectionTests(unittest.TestCase):
         self.assertEqual(result.yearly_values, (0,))
         self.assertEqual(result.final, result.real_final)
         self.assertIsNone(result.multiple)
+
+    def test_withdrawals_can_increase_with_inflation(self):
+        fixed = project(1000, 0, 0, 0, 0, inflation=0.10,
+                        annual_withdrawal=100, withdrawal_years=3, index_withdrawals=False)
+        indexed = project(1000, 0, 0, 0, 0, inflation=0.10,
+                          annual_withdrawal=100, withdrawal_years=3)
+        self.assertEqual(fixed.withdrawal_values, (1000, 900, 800, 700))
+        for actual, expected in zip(indexed.withdrawal_values, (1000, 900, 790, 669), strict=True):
+            self.assertAlmostEqual(actual, expected)
+        self.assertAlmostEqual(indexed.final, 669)
+        self.assertAlmostEqual(indexed.real_final, 669 / 1.10 ** 3)
+        self.assertIsNone(indexed.depletion_year)
+
+    def test_depletion_year_is_relative_to_retirement_and_balance_stays_zero(self):
+        for start in (200, 250):
+            with self.subTest(start=start):
+                result = project(start, 0, 1, 2, 0, annual_withdrawal=100,
+                                 withdrawal_years=4, index_withdrawals=False)
+                expected_year = 2 if start == 200 else 3
+                self.assertEqual(result.depletion_year, expected_year)
+                self.assertEqual(result.withdrawal_values[expected_year:], (0,) * (5 - expected_year))
+                self.assertEqual(result.final, 0)
+
+    def test_zero_withdrawals_are_equivalent_to_extra_waiting(self):
+        previous = project(1500, 200, 2, 7, 0.07)
+        result = project(1500, 200, 2, 3, 0.07, annual_withdrawal=0, withdrawal_years=4)
+        self.assertEqual(result.yearly_values, previous.yearly_values)
+        self.assertEqual(result.withdrawal_values, previous.yearly_values[5:])
+        self.assertEqual(result.final, previous.final)
+        self.assertEqual(result.real_final, previous.real_final)
+        self.assertEqual(result.contributed, previous.contributed)
+        self.assertIsNone(result.depletion_year)
+
+    def test_withdrawal_amount_is_ignored_when_phase_is_disabled(self):
+        previous = project(1000, 100, 2, 3, 0.07)
+        result = project(1000, 100, 2, 3, 0.07, annual_withdrawal=500)
+        self.assertEqual(result, previous)
+        self.assertEqual(result.withdrawal_values, ())
+
+    def test_known_balance_with_withdrawals_before_growth_and_no_more_deposits(self):
+        growth = (1 + 0.12 / 12) ** 12
+        result = project(1000, 200, 0, 1, 0.12, annual_withdrawal=100,
+                         withdrawal_years=2, index_withdrawals=False)
+        opening = 1000 * growth
+        first_end = (opening - 100) * growth
+        final = (first_end - 100) * growth
+        for actual, expected in zip(result.withdrawal_values, (opening, first_end, final), strict=True):
+            self.assertAlmostEqual(actual, expected)
+        self.assertAlmostEqual(result.final, final)
+        self.assertEqual(result.contributed, 1000)
+        self.assertEqual(result.yearly_values[1:], result.withdrawal_values)

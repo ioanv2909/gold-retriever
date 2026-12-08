@@ -13,8 +13,10 @@ from annual_returns import annual_return_series, annual_returns_from_records
 from history_multi import multi_history_records, to_local
 from core import load_portfolio_history
 from i18n import t, x as _tx
+from lang_prefs import load_pref, save_pref
 from portfolio_model import fx as _fx
 from privacy import mask as _mask
+from userctx import current_user
 import benchmark
 from yf_compat import yf, YFINANCE_AVAILABLE
 
@@ -197,6 +199,18 @@ def _render_annual_returns(records, display_ccy):
     st.caption(t("annual.help"))
 
     chart_series = annual_return_series(rows)
+    chart_types = ("lines", "horizontal")
+    pref_key = "annual_chart_type"
+    chart_key = f"{pref_key}_{current_user()}"
+    if chart_key not in st.session_state:
+        saved_type = load_pref(pref_key)
+        st.session_state[chart_key] = saved_type if saved_type in chart_types else "lines"
+    chart_type = st.radio(
+        t("annual.chart_type"), chart_types, horizontal=True, key=chart_key,
+        format_func=lambda value: t(f"annual.chart_{value}"),
+        on_change=lambda: save_pref(pref_key, st.session_state[chart_key]),
+    )
+    horizontal = chart_type == "horizontal"
     labels = {key: t(label) for key, label, _, _ in series}
     options = tuple(labels)
     selected = _line_picker(t("annual.lines"), options, options, "annual_lines", labels.__getitem__)
@@ -205,23 +219,38 @@ def _render_annual_returns(records, display_ccy):
         points = chart_series[key]
         if key not in (selected or []) or not points:
             continue
-        fig.add_trace(go.Scatter(
-            x=list(points), y=list(points.values()), name=labels[key], mode="lines+markers",
-            line=dict(color=_LINE_COLORS[color], width=2.5), hovertemplate="%{y:+.1%}",
-        ))
+        if horizontal:
+            fig.add_trace(go.Bar(
+                x=list(points.values()), y=[str(year) for year in points], orientation="h",
+                name=labels[key], marker_color=_LINE_COLORS[color],
+                hovertemplate="%{y} · %{fullData.name} · %{x:+.1%}<extra></extra>",
+            ))
+        else:
+            fig.add_trace(go.Scatter(
+                x=list(points), y=list(points.values()), name=labels[key], mode="lines+markers",
+                line=dict(color=_LINE_COLORS[color], width=2.5), hovertemplate="%{y:+.1%}",
+            ))
     if not fig.data:
         return
 
     fig.update_layout(
-        hovermode="x unified", height=300,
+        height=300,
         margin=dict(l=10, r=10, t=10, b=10),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, itemclick=False,
                     itemdoubleclick=False),
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
     )
-    fig.update_xaxes(tickvals=sorted({year for trace in fig.data for year in trace.x}), hoverformat="d")
-    fig.update_yaxes(tickformat=".0%", rangemode="tozero")
-    fig.add_hline(y=0, line_color="#888", line_width=1, layer="below")
+    if horizontal:
+        years = sorted({year for trace in fig.data for year in trace.y})
+        fig.update_layout(barmode="group", hovermode="closest", height=max(300, 58 * len(years) + 60))
+        fig.update_yaxes(type="category", categoryorder="array", categoryarray=years, autorange="reversed")
+        fig.update_xaxes(tickformat=".0%", rangemode="tozero")
+        fig.add_vline(x=0, line_color="#888", line_width=1, layer="below")
+    else:
+        fig.update_layout(hovermode="x unified")
+        fig.update_xaxes(tickvals=sorted({year for trace in fig.data for year in trace.x}), hoverformat="d")
+        fig.update_yaxes(tickformat=".0%", rangemode="tozero")
+        fig.add_hline(y=0, line_color="#888", line_width=1, layer="below")
     mobile.plotly_chart(fig, width="stretch", key="annual_returns_chart")
 
 

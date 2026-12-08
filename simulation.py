@@ -1,6 +1,7 @@
-"""Monthly portfolio projections with end-of-month deposits."""
+"""Monthly portfolio projections with annual retirement withdrawals."""
 
 from dataclasses import dataclass
+from math import isclose
 
 
 @dataclass(frozen=True)
@@ -11,14 +12,19 @@ class Projection:
     multiple: float | None
     real_final: float
     yearly_values: tuple[float, ...]
+    withdrawal_values: tuple[float, ...] = ()
+    depletion_year: int | None = None
 
 
 def project(start, monthly, contrib_years, wait_years, annual_return, inflation=0.025,
-            index_contributions=False):
+            index_contributions=False, *, annual_withdrawal=0.0, withdrawal_years=0,
+            index_withdrawals=True):
     """Rates are decimals. The nominal annual return is divided by 12.
 
     Yearly values include year zero. Indexed deposits rise at the start of
-    each contribution year after the first.
+    each contribution year after the first. Retirement values include the
+    opening balance, then each year-end balance. Depletion uses retirement
+    years numbered from one, including a withdrawal that exactly empties the account.
     """
     balance = contributed = contribution_end = float(start)
     monthly_rate = annual_return / 12
@@ -35,9 +41,26 @@ def project(start, monthly, contrib_years, wait_years, annual_return, inflation=
         if year + 1 == contrib_years:
             contribution_end = balance
 
+    withdrawal_values = [balance] if withdrawal_years else []
+    depletion_year = None
+    for year in range(withdrawal_years):
+        withdrawal = annual_withdrawal * (1 + inflation) ** year if index_withdrawals else annual_withdrawal
+        if withdrawal > 0 and (withdrawal >= balance or isclose(withdrawal, balance, rel_tol=1e-12)):
+            if depletion_year is None:
+                depletion_year = year + 1
+            balance = 0.0
+        else:
+            balance -= withdrawal
+        for _ in range(12):
+            balance += balance * monthly_rate
+        withdrawal_values.append(balance)
+        annual_values.append(balance)
+
     return Projection(
         contribution_end, balance, contributed,
         balance / contributed if contributed else None,
-        balance / (1 + inflation) ** total_years,
+        balance / (1 + inflation) ** (total_years + withdrawal_years),
         tuple(annual_values),
+        tuple(withdrawal_values),
+        depletion_year,
     )
