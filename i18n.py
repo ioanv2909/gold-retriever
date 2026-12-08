@@ -62,27 +62,19 @@ _T = {
     "sim.retirement": {"RO": "Adaugă retragere la pensie", "EN": "Add retirement withdrawals"},
     "sim.retirement_help": {"RO": "Adaugă retrageri după perioada de așteptare.",
                             "EN": "Add withdrawals after the waiting period."},
-    "sim.annual_withdrawal": {"RO": "Retragere anuală ({ccy})", "EN": "Annual withdrawal ({ccy})"},
-    "sim.withdrawal_auto": {"RO": "Automat (4%)", "EN": "Automatic (4%)"},
-    "sim.withdrawal_auto_amount": {
-        "RO": "≈ {amount}/an (4% din {balance}, soldul la începutul pensiei în scenariul realist)",
-        "EN": "≈ {amount}/year (4% of {balance}, the opening retirement balance in the realistic scenario)",
-    },
-    "sim.withdrawal_fixed_rate": {
-        "RO": "{amount}/an ≈ {rate}% din {balance} (soldul la începutul pensiei în scenariul realist)",
-        "EN": "{amount}/year ≈ {rate}% of {balance} (the opening retirement balance in the realistic scenario)",
-    },
-    "sim.withdrawal_rate_unavailable": {
-        "RO": "{amount}/an · Procent: — (soldul la începutul pensiei în scenariul realist este {balance})",
-        "EN": "{amount}/year · Rate: — (the opening retirement balance in the realistic scenario is {balance})",
+    "sim.monthly_withdrawal": {"RO": "Retragere lunară ({ccy})", "EN": "Monthly withdrawal ({ccy})"},
+    "sim.annual_withdrawal_percent": {"RO": "Procent anual (%)", "EN": "Annual percentage (%)"},
+    "sim.withdrawal_amounts": {
+        "RO": "≈ {monthly}/lună ({annual}/an) · {rate} din {balance} (soldul la începutul pensiei în scenariul realist)",
+        "EN": "≈ {monthly}/month ({annual}/year) · {rate} of {balance} (opening retirement balance in the realistic scenario)",
     },
     "sim.withdrawal_high_rate": {
         "RO": "La această rată de retragere, banii s-ar putea epuiza mai repede.",
         "EN": "At this withdrawal rate, your money may run out sooner.",
     },
     "sim.annual_withdrawal_help": {
-        "RO": "Suma retrasă în primul an. Câmpul gol folosește 4% din soldul inițial la pensie al scenariului realist.",
-        "EN": "Amount withdrawn in year one. Leave blank to use 4% of the realistic scenario's opening retirement balance.",
+        "RO": "Echivalentul lunar al primei retrageri anuale. Procentul anual implicit este 4% din soldul la începutul pensiei în scenariul realist.",
+        "EN": "Monthly equivalent of the first annual withdrawal. The default annual rate is 4% of the opening retirement balance in the realistic scenario.",
     },
     "sim.withdrawal_years": {"RO": "Durata retragerii (ani)", "EN": "Withdrawal duration (years)"},
     "sim.withdrawal_years_help": {"RO": "La începutul fiecărui an se face o retragere.",

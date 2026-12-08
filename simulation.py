@@ -21,6 +21,16 @@ class Projection:
         return self.yearly_values + self.withdrawal_values[1:]
 
 
+def monthly_withdrawal_from_percent(ref, percent):
+    """Convert an annual percentage to a monthly amount."""
+    return ref * percent / 100 / 12 if ref > 0 else None
+
+
+def annual_percent_from_monthly(ref, monthly):
+    """Convert a monthly amount to an annual percentage."""
+    return monthly * 12 / ref * 100 if ref > 0 else None
+
+
 def project(start, monthly, contrib_years, wait_years, annual_return, inflation=0.025,
             index_contributions=False, *, annual_withdrawal=0.0, withdrawal_years=0,
             index_withdrawals=True):

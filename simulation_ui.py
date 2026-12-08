@@ -12,14 +12,14 @@ from history_multi import current_portfolio_entries
 from holdings_ui import _fmt
 from i18n import lang, lang_button, t
 from lang_prefs import load_pref, save_pref
-from simulation import project
+from simulation import annual_percent_from_monthly, monthly_withdrawal_from_percent, project
 from t212_api import fetch_account_currency, fetch_fx_rate
 
 _DEFAULTS = {
     "monthly": 1000.0, "contrib_years": 5, "wait_years": 10,
     "low": 5.0, "realistic": 7.0, "high": 10.0, "custom": None,
     "inflation": 2.5, "indexed": False,
-    "retirement": False, "annual_withdrawal": None, "withdrawal_years": 25,
+    "retirement": False, "withdrawal_years": 25,
     "index_withdrawals": True,
 }
 _RESULT_COLUMNS = ("scenario", "contribution_end", "final", "contributed", "multiple", "real_final")
@@ -94,13 +94,8 @@ def _render_inputs(me, display_ccy):
                         step=0.1, format="%.2f", key=widget_key("inflation"))
         st.checkbox(t("sim.indexed"), key=widget_key("indexed"))
         st.checkbox(t("sim.retirement"), key=widget_key("retirement"), help=t("sim.retirement_help"))
-        left, right = st.columns(2)
-        left.number_input(t("sim.annual_withdrawal", ccy=display_ccy), min_value=0.0,
-                          value=None, step=100.0, format="%.2f", key=widget_key("annual_withdrawal"),
-                          placeholder=t("sim.withdrawal_auto"), help=t("sim.annual_withdrawal_help"))
-        withdrawal_details = left.container()
-        right.number_input(t("sim.withdrawal_years"), min_value=1, max_value=100,
-                           key=widget_key("withdrawal_years"), help=t("sim.withdrawal_years_help"))
+        st.number_input(t("sim.withdrawal_years"), min_value=1, max_value=100,
+                        key=widget_key("withdrawal_years"), help=t("sim.withdrawal_years_help"))
         st.checkbox(t("sim.index_withdrawals"), key=widget_key("index_withdrawals"),
                     help=t("sim.index_withdrawals_help"))
         apply_col, current_col = st.columns(2)
@@ -114,12 +109,79 @@ def _render_inputs(me, display_ccy):
         if values[field] is None:
             values[field] = default
     values["start"] = st.session_state[start_key] or 0.0
+    if values["retirement"]:
+        ref = project(values["start"], values["monthly"], values["contrib_years"], values["wait_years"],
+                      values["realistic"] / 100, values["inflation"] / 100, values["indexed"]).final
+        values.update(_render_withdrawal_inputs(pref_key, key_prefix, saved, ref, display_ccy))
     if applied or (reset and not unavailable):
-        save_pref(pref_key, values)
-    return values, withdrawal_details
+        save_pref(pref_key, {**saved, **values})
+    return values
 
 
-def _render_results(me, values, display_ccy, withdrawal_details):
+def _render_withdrawal_inputs(pref_key, key_prefix, saved, ref, display_ccy):
+    monthly_key = key_prefix + "monthly_withdrawal"
+    percent_key = key_prefix + "annual_withdrawal_percent"
+    settings_key = key_prefix + "withdrawal_settings"
+    if settings_key not in st.session_state:
+        legacy_annual = saved.get("annual_withdrawal")
+        default_basis = "monthly" if legacy_annual is not None else "percent"
+        st.session_state[settings_key] = {
+            "withdrawal_basis": saved.get("withdrawal_basis", default_basis),
+            "monthly_withdrawal": saved.get("monthly_withdrawal", (legacy_annual or 0.0) / 12),
+            "annual_withdrawal_percent": saved.get("annual_withdrawal_percent", 4.0),
+        }
+    settings = st.session_state[settings_key]
+
+    def sync():
+        if settings["withdrawal_basis"] == "monthly":
+            monthly = settings["monthly_withdrawal"]
+            percent = annual_percent_from_monthly(ref, monthly)
+            settings["annual_withdrawal_percent"] = percent
+        else:
+            percent = settings["annual_withdrawal_percent"]
+            monthly = monthly_withdrawal_from_percent(ref, percent)
+            settings["monthly_withdrawal"] = monthly
+            if ref <= 0:
+                percent = None
+        return monthly, percent
+
+    def change_monthly():
+        settings["withdrawal_basis"] = "monthly"
+        settings["monthly_withdrawal"] = st.session_state[monthly_key] or 0.0
+        _, st.session_state[percent_key] = sync()
+        save_pref(pref_key, {**(load_pref(pref_key) or {}), **settings})
+
+    def change_percent():
+        settings["withdrawal_basis"] = "percent"
+        settings["annual_withdrawal_percent"] = st.session_state[percent_key] or 0.0
+        st.session_state[monthly_key], _ = sync()
+        save_pref(pref_key, {**(load_pref(pref_key) or {}), **settings})
+
+    monthly, percent = sync()
+    for key, amount in ((monthly_key, monthly), (percent_key, percent)):
+        if key not in st.session_state or st.session_state[key] != amount:
+            st.session_state[key] = amount
+    left, right = st.columns(2)
+    left.number_input(t("sim.monthly_withdrawal", ccy=display_ccy), min_value=0.0,
+                      value=None, step=100.0, format="%.2f", key=monthly_key,
+                      help=t("sim.annual_withdrawal_help"), on_change=change_monthly)
+    right.number_input(t("sim.annual_withdrawal_percent"), min_value=0.0, value=None, step=0.1,
+                       format="%.2f", key=percent_key, placeholder="—", disabled=ref <= 0,
+                       on_change=change_percent)
+
+    monthly = monthly or 0.0
+    rate = "—" if percent is None else f"{percent:.2f}%"
+    if lang() == "RO":
+        rate = rate.replace(".", ",")
+    st.caption(t("sim.withdrawal_amounts", monthly=_fmt(monthly, display_ccy, decimals=2, private=True),
+                 annual=_fmt(monthly * 12, display_ccy, decimals=2, private=True), rate=rate,
+                 balance=_fmt(ref, display_ccy, decimals=2, private=True)))
+    if percent is not None and percent > 6:
+        notice.card(t("sim.withdrawal_high_rate"))
+    return settings
+
+
+def _render_results(me, values, display_ccy):
     def money(amount, decimals=2):
         return _fmt(amount, display_ccy, decimals=decimals, private=True)
 
@@ -130,28 +192,7 @@ def _render_results(me, values, display_ccy, withdrawal_details):
     total_years = retirement_start + withdrawal_years
     args = (values["start"], values["monthly"], contrib_years, wait_years)
     inflation = values["inflation"] / 100
-    annual_withdrawal = values["annual_withdrawal"]
-    if withdrawal_years:
-        opening = project(*args, values["realistic"] / 100, inflation, values["indexed"]).final
-        balance = money(opening, decimals=0)
-        if annual_withdrawal is None:
-            annual_withdrawal = round(opening * 0.04, 2)
-            withdrawal_details.caption(t("sim.withdrawal_auto_amount",
-                                         amount=money(annual_withdrawal, decimals=0), balance=balance))
-        else:
-            amount = money(annual_withdrawal, decimals=2 if annual_withdrawal % 1 else 0)
-            if opening > 0:
-                percent = annual_withdrawal / opening * 100
-                rate = f"{percent:.1f}"
-                if lang() == "RO":
-                    rate = rate.replace(".", ",")
-                withdrawal_details.caption(t("sim.withdrawal_fixed_rate", amount=amount,
-                                             rate=rate, balance=balance))
-                if percent > 6:
-                    notice.card(t("sim.withdrawal_high_rate"), where=withdrawal_details)
-            else:
-                withdrawal_details.caption(t("sim.withdrawal_rate_unavailable",
-                                             amount=amount, balance=balance))
+    annual_withdrawal = (values.get("monthly_withdrawal") or 0.0) * 12
 
     labels = {
         field: t(f"sim.{field}_label", rate=f"{values[field]:g}%")
@@ -180,7 +221,7 @@ def _render_results(me, values, display_ccy, withdrawal_details):
     for field, label in labels.items():
         rate = values[field]
         result = project(*args, rate / 100, inflation, values["indexed"],
-                         annual_withdrawal=annual_withdrawal or 0.0, withdrawal_years=withdrawal_years,
+                         annual_withdrawal=annual_withdrawal, withdrawal_years=withdrawal_years,
                          index_withdrawals=values["index_withdrawals"])
         row = {
             "scenario": label,
@@ -191,9 +232,11 @@ def _render_results(me, values, display_ccy, withdrawal_details):
             "real_final": money(result.real_final),
         }
         if withdrawal_years:
-            row["withdrawal_outcome"] = (
+            depleted = result.depletion_year is not None
+            dot = "\U0001F534 " if depleted else "\U0001F7E2 "  # 🔴 se epuizează / 🟢 rezistă
+            row["withdrawal_outcome"] = dot + (
                 t("sim.withdrawal_depleted", year=result.depletion_year)
-                if result.depletion_year is not None
+                if depleted
                 else t("sim.withdrawal_survives", years=withdrawal_years)
             )
         rows.append(row)
@@ -263,5 +306,5 @@ def render_simulation(me, display_ccy):
     if privacy.hidden():
         st.caption(t("sim.hidden"))
         return
-    values, withdrawal_details = _render_inputs(me, display_ccy)
-    _render_results(me, values, display_ccy, withdrawal_details)
+    values = _render_inputs(me, display_ccy)
+    _render_results(me, values, display_ccy)

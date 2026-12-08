@@ -1,3 +1,7 @@
+## 0.4.119 — 2026-12-08
+
+- Retirement projections now link an editable monthly withdrawal amount and annual percentage using the realistic scenario's opening retirement balance. Both fields are saved per user and display currency. Existing annual amounts carry over as their monthly equivalent, and the projection applies twelve monthly amounts at the start of each retirement year.
+
 ## 0.4.118 — 2026-12-08
 
 - The annual retirement withdrawal field shows the amount calculated at the automatic 4% rate or the rate implied by an entered amount. Both use the opening retirement balance in the realistic scenario. An entered rate above 6% shows a reminder that funds may run out sooner.

@@ -1,6 +1,25 @@
 import unittest
 
-from simulation import project
+from simulation import annual_percent_from_monthly, monthly_withdrawal_from_percent, project
+
+
+class WithdrawalConversionTests(unittest.TestCase):
+    def test_annual_percentage_to_monthly_amount(self):
+        self.assertAlmostEqual(monthly_withdrawal_from_percent(294736, 4), 982.45, places=2)
+
+    def test_monthly_amount_to_annual_percentage(self):
+        self.assertAlmostEqual(annual_percent_from_monthly(294736, 982.45), 4.0, places=4)
+
+    def test_zero_reference_balance(self):
+        self.assertIsNone(monthly_withdrawal_from_percent(0, 4))
+        self.assertIsNone(annual_percent_from_monthly(0, 982.45))
+
+    def test_monthly_amount_preserves_annual_projection(self):
+        args = (294736, 0, 0, 0, 0.07)
+        annual = 11789.4
+        monthly = annual / 12
+        self.assertEqual(project(*args, annual_withdrawal=monthly * 12, withdrawal_years=25),
+                         project(*args, annual_withdrawal=annual, withdrawal_years=25))
 
 
 class ProjectionTests(unittest.TestCase):
