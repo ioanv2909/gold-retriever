@@ -138,20 +138,25 @@ def _render_results(me, values, display_ccy):
         for field in _SCENARIO_COLORS if values[field] is not None
     }
     st.caption(t("sim.chart_scenarios"))
+    contributed_label = t("sim.contributed_chart")
+    chart_labels = {**labels, "contributed": contributed_label}
+    chart_fields = (*_SCENARIO_COLORS, "contributed")
     visible = {}
-    for column, field in zip(st.columns(len(_SCENARIO_COLORS)), _SCENARIO_COLORS):
+    for column, field in zip(st.columns(len(chart_fields)), chart_fields):
         pref_key = f"simulation_show_{field}"
         widget_key = f"{pref_key}_{me}"
         if widget_key not in st.session_state:
             st.session_state[widget_key] = load_pref(pref_key) is not False
         visible[field] = column.checkbox(
-            labels.get(field, t("sim.custom_chart_label")), key=widget_key,
-            disabled=field not in labels,
+            chart_labels.get(field, t("sim.custom_chart_label")), key=widget_key,
+            disabled=field not in chart_labels,
             on_change=lambda pref=pref_key, key=widget_key: save_pref(pref, st.session_state[key]),
         )
 
     rows = []
     fig = go.Figure()
+    years = list(range(total_years + 1))
+    hovertemplate = "%{y:,.2f} " + display_ccy
     for field, label in labels.items():
         rate = values[field]
         result = project(*args, rate / 100, inflation, values["indexed"],
@@ -173,6 +178,7 @@ def _render_results(me, values, display_ccy):
             )
         rows.append(row)
         if field == "realistic":
+            contributed_values = result.contributed_values
             if withdrawal_years:
                 st.write(t("sim.withdrawal_summary", amount=money(annual_withdrawal),
                            years=withdrawal_years, rate=f"{rate:g}%", outcome=row["withdrawal_outcome"],
@@ -183,10 +189,15 @@ def _render_results(me, values, display_ccy):
                            real=money(result.real_final, 0)))
         if visible[field]:
             fig.add_trace(go.Scatter(
-                x=list(range(len(result.yearly_values))), y=result.yearly_values, mode="lines+markers",
+                x=years, y=result.full_values, mode="lines+markers",
                 name=label, line=dict(color=_SCENARIO_COLORS[field]),
-                hovertemplate="%{y:,.2f} " + display_ccy,
+                hovertemplate=hovertemplate,
             ))
+    if visible["contributed"]:
+        fig.add_trace(go.Scatter(
+            x=years, y=contributed_values, mode="lines", name=contributed_label,
+            line=dict(color="#888", dash="dot", width=1.5), hovertemplate=hovertemplate,
+        ))
 
     result_columns = _RESULT_COLUMNS + (("withdrawal_outcome",) if withdrawal_years else ())
     columns = {

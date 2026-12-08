@@ -1,3 +1,7 @@
+## 0.4.117 — 2026-12-08
+
+- The projection chart uses the full timeline through the final retirement year, with a single balance at the start of withdrawals. A dotted Contributed line shows total deposits, including the starting amount and optional inflation indexing, and stays flat after contributions end. Its visibility is enabled by default and saved per user.
+
 ## 0.4.116 — 2026-12-08
 
 - Projection charts show yearly balances through retirement, including the year a scenario runs out of money. Each scenario has its own visibility checkbox, saved per user. The comparison table keeps all calculated scenarios.

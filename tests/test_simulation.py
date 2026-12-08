@@ -12,6 +12,7 @@ class ProjectionTests(unittest.TestCase):
         self.assertAlmostEqual(result.contribution_end, expected)
         self.assertAlmostEqual(result.final, expected)
         self.assertEqual(len(result.yearly_values), 4)
+        self.assertEqual(result.full_values, result.yearly_values)
 
     def test_waiting_compounds_without_deposits(self):
         result = project(2500, 100, 2, 4, 0.08)
@@ -86,15 +87,29 @@ class ProjectionTests(unittest.TestCase):
         result = project(*args, annual_withdrawal=100, withdrawal_years=4, index_withdrawals=False)
 
         retirement_start = 3
-        self.assertEqual(len(result.yearly_values), retirement_start + 4 + 1)
-        self.assertEqual(result.yearly_values[:retirement_start + 1], before_retirement.yearly_values)
-        self.assertEqual(result.yearly_values[retirement_start:], (220, 120, 20, 0, 0))
-        self.assertEqual(result.yearly_values[retirement_start + result.depletion_year], 0)
+        self.assertEqual(len(result.full_values), retirement_start + 4 + 1)
+        self.assertEqual(result.yearly_values, before_retirement.yearly_values)
+        self.assertEqual(result.yearly_values[-1], result.withdrawal_values[0])
+        self.assertEqual(result.full_values[retirement_start:], (220, 120, 20, 0, 0))
+        self.assertEqual(result.full_values[retirement_start + result.depletion_year], 0)
+
+    def test_contributed_values_stay_flat_during_waiting_and_withdrawals(self):
+        for indexed, second_year_total in ((False, 3400), (True, 3520)):
+            with self.subTest(indexed=indexed):
+                result = project(1000, 100, 2, 1, 0.06, inflation=0.10,
+                                 index_contributions=indexed, annual_withdrawal=5000,
+                                 withdrawal_years=2)
+                expected = (1000, 2200) + (second_year_total,) * 4
+                self.assertEqual(len(result.contributed_values), len(result.full_values))
+                for actual, total in zip(result.contributed_values, expected, strict=True):
+                    self.assertAlmostEqual(actual, total)
+                self.assertEqual(result.contributed_values[-1], result.contributed)
+                self.assertEqual(result.final, 0)
 
     def test_zero_withdrawals_are_equivalent_to_extra_waiting(self):
         previous = project(1500, 200, 2, 7, 0.07)
         result = project(1500, 200, 2, 3, 0.07, annual_withdrawal=0, withdrawal_years=4)
-        self.assertEqual(result.yearly_values, previous.yearly_values)
+        self.assertEqual(result.full_values, previous.full_values)
         self.assertEqual(result.withdrawal_values, previous.yearly_values[5:])
         self.assertEqual(result.final, previous.final)
         self.assertEqual(result.real_final, previous.real_final)
@@ -118,4 +133,4 @@ class ProjectionTests(unittest.TestCase):
             self.assertAlmostEqual(actual, expected)
         self.assertAlmostEqual(result.final, final)
         self.assertEqual(result.contributed, 1000)
-        self.assertEqual(result.yearly_values[1:], result.withdrawal_values)
+        self.assertEqual(result.full_values[1:], result.withdrawal_values)

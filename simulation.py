@@ -14,6 +14,11 @@ class Projection:
     yearly_values: tuple[float, ...]
     withdrawal_values: tuple[float, ...] = ()
     depletion_year: int | None = None
+    contributed_values: tuple[float, ...] = ()
+
+    @property
+    def full_values(self) -> tuple[float, ...]:
+        return self.yearly_values + self.withdrawal_values[1:]
 
 
 def project(start, monthly, contrib_years, wait_years, annual_return, inflation=0.025,
@@ -21,14 +26,15 @@ def project(start, monthly, contrib_years, wait_years, annual_return, inflation=
             index_withdrawals=True):
     """Rates are decimals. The nominal annual return is divided by 12.
 
-    Yearly values cover all phases, including year zero. Indexed deposits rise at the start of
-    each contribution year after the first. Retirement values include the
+    Yearly values cover accumulation and waiting, including year zero.
+    Indexed deposits rise at the start of each contribution year after the first. Retirement values include the
     opening balance, then each year-end balance. Depletion uses retirement
     years numbered from one, including a withdrawal that exactly empties the account.
     """
     balance = contributed = contribution_end = float(start)
     monthly_rate = annual_return / 12
     annual_values = [balance]
+    contributed_values = [contributed]
     total_years = contrib_years + wait_years
     for year in range(total_years):
         deposit = monthly if year < contrib_years else 0.0
@@ -38,6 +44,7 @@ def project(start, monthly, contrib_years, wait_years, annual_return, inflation=
             balance += balance * monthly_rate + deposit
             contributed += deposit
         annual_values.append(balance)
+        contributed_values.append(contributed)
         if year + 1 == contrib_years:
             contribution_end = balance
 
@@ -59,7 +66,8 @@ def project(start, monthly, contrib_years, wait_years, annual_return, inflation=
         contribution_end, balance, contributed,
         balance / contributed if contributed else None,
         balance / (1 + inflation) ** (total_years + withdrawal_years),
-        tuple(annual_values) + tuple(withdrawal_values[1:]),
+        tuple(annual_values),
         tuple(withdrawal_values),
         depletion_year,
+        tuple(contributed_values) + (contributed,) * withdrawal_years,
     )
