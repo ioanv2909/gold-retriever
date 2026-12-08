@@ -86,6 +86,12 @@ else:
                               ("privacy", t("priv.tab"), privacy.render_settings_section),
                               ("appearance", t("app.tab"), appearance.render_settings_section)])
         st.stop()
+    if st.session_state.get("_page") == "simulare":
+        from main_view import DEFAULT_DISPLAY_CCY
+        from simulation_ui import render_simulation
+
+        render_simulation(_me, lang_prefs.load_pref("display_ccy") or DEFAULT_DISPLAY_CCY)
+        st.stop()
     from main_view import render_main_view
     render_main_view(_me, api_key_id, api_secret)
     autorefresh.watch()

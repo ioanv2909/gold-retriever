@@ -42,6 +42,29 @@ def load_multi_history():
     return load_json_file(HISTORY_MULTI_FILE, [])
 
 
+def current_portfolio_entries(t212_account_currency):
+    """Valorile curente pe portofoliu, in moneda fiecarui cont."""
+    entries = {}
+    snap = load_cached_snapshot() or {}
+    cash = snap.get("cash") or {}
+    inv = cash.get("invested") or 0.0
+    ppl = cash.get("ppl") or 0.0
+    if inv > 0 and inv + ppl > 0:
+        if not t212_account_currency:
+            return None  # moneda contului necunoscuta: fara punct, nu o valoare cu moneda ghicita
+        entries["Trading 212"] = {"ccy": t212_account_currency, "value": round(inv + ppl, 2), "cost": round(inv, 2)}
+
+    sums = {}
+    for r in xtb_rows():
+        e = sums.setdefault(r["account"], {"ccy": r["account_currency"], "value": 0.0, "cost": 0.0})
+        e["value"] += float(r["value_account"] or 0.0)
+        e["cost"] += float(r["cost_account"] or 0.0)
+    for label, e in sums.items():
+        if e["value"] > 0:
+            entries[label] = {"ccy": e["ccy"], "value": round(e["value"], 2), "cost": round(e["cost"], 2)}
+    return entries
+
+
 def record_multi_point(t212_account_currency=None, force=False):
     now = datetime.now()
     if not t212_account_currency:
@@ -63,24 +86,7 @@ def record_multi_point(t212_account_currency=None, force=False):
 
     from t212_api import fx_failures
     failures_before = fx_failures()
-    entries = {}
-    snap = load_cached_snapshot() or {}
-    cash = snap.get("cash") or {}
-    inv = cash.get("invested") or 0.0
-    ppl = cash.get("ppl") or 0.0
-    if inv > 0 and inv + ppl > 0:
-        if not t212_account_currency:
-            return False  # moneda contului necunoscuta: fara punct, nu o valoare cu moneda ghicita
-        entries["Trading 212"] = {"ccy": t212_account_currency, "value": round(inv + ppl, 2), "cost": round(inv, 2)}
-
-    sums = {}
-    for r in xtb_rows():
-        e = sums.setdefault(r["account"], {"ccy": r["account_currency"], "value": 0.0, "cost": 0.0})
-        e["value"] += float(r["value_account"] or 0.0)
-        e["cost"] += float(r["cost_account"] or 0.0)
-    for label, e in sums.items():
-        if e["value"] > 0:
-            entries[label] = {"ccy": e["ccy"], "value": round(e["value"], 2), "cost": round(e["cost"], 2)}
+    entries = current_portfolio_entries(t212_account_currency)
     if not entries:
         return False
 

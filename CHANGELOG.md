@@ -1,6 +1,11 @@
+## 0.4.114 — 2026-12-08
+
+- Added Projection to the user menu and annual returns section. Start with the current portfolio value or a custom amount, compare editable returns during and after monthly contributions, and see nominal and inflation-adjusted results. Projection inputs are saved per user and display currency when submitted.
+- The annual returns chart is now a line chart with four independently toggleable series (your TWR, your XIRR, S&P 500, FTSE All-World), enabled by default, with a 0% reference line and year/return tooltips.
+
 ## 0.4.113 — 2026-12-08
 
-- The annual returns table below the history chart shows time-weighted and money-weighted (XIRR) returns, net contributions, and opening and closing values for the selected portfolios in the display currency. The table includes column tooltips, and the grouped bar chart compares portfolio returns with the calendar-year returns of the S&P 500 and FTSE All-World (VWCE.DE) when available.
+- The annual returns table below the history chart shows time-weighted and money-weighted (XIRR) returns, net contributions, and opening and closing values for the selected portfolios in the display currency. The table includes column tooltips. A grouped bar chart compares TWR, XIRR, S&P 500 and FTSE All-World (VWCE.DE) per year. Years with insufficient portfolio data are skipped.
 
 ## 0.4.112 — 2026-12-04
 

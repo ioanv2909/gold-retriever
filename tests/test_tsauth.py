@@ -198,7 +198,7 @@ def _menu_page():
 def test_user_menu_items_are_plain_list_entries(ana):
     at = AppTest.from_function(_menu_page).run()
     keys = [b.key for b in at.button]
-    assert keys == ["menu_settings", "menu_view", "menu_print", "menu_logout"]
+    assert keys == ["menu_settings", "menu_simulation", "menu_view", "menu_print", "menu_logout"]
     assert all(b.proto.type == "tertiary" for b in at.button)  # fara chenar de buton, ca in AstroLibrary
     at.button(key="menu_settings").click().run()
     assert at.query_params.get("page") == "settings" and at.session_state["_page"] == "settings"

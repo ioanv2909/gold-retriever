@@ -1,0 +1,178 @@
+"""Pagina de simulare a portofoliului."""
+from copy import deepcopy
+
+import plotly.graph_objects as go
+import streamlit as st
+
+import mobile
+import privacy
+from core import load_config
+from history_multi import current_portfolio_entries
+from holdings_ui import _fmt
+from i18n import lang_button, t
+from lang_prefs import load_pref, save_pref
+from simulation import project
+from t212_api import fetch_account_currency, fetch_fx_rate
+
+_DEFAULTS = {
+    "monthly": 1000.0, "contrib_years": 5, "wait_years": 10,
+    "low": 5.0, "realistic": 7.0, "high": 10.0, "custom": None,
+    "inflation": 2.5, "indexed": False,
+}
+_RESULT_COLUMNS = ("scenario", "contribution_end", "final", "contributed", "multiple", "real_final")
+_COLORS = ("#4da3ff", "#1baf7a", "#b78cff", "#ff9f43")
+
+
+def _current_value(display_ccy):
+    cfg = load_config()
+    account_ccy, _ = fetch_account_currency(cfg.get("api_key_id"), cfg.get("api_secret"))
+    entries = current_portfolio_entries(account_ccy)
+    if not entries:
+        return None
+    rates = {display_ccy: 1.0}
+    total = 0.0
+    for entry in entries.values():
+        currency = entry["ccy"]
+        if currency not in rates:
+            rate, error = fetch_fx_rate(currency, display_ccy)
+            if error and "USD" not in (currency, display_ccy):
+                to_usd, first_error = fetch_fx_rate(currency, "USD")
+                from_usd, second_error = fetch_fx_rate("USD", display_ccy)
+                if not first_error and not second_error:
+                    rate, error = to_usd * from_usd, None
+            if error:
+                return None
+            rates[currency] = rate
+        total += entry["value"] * rates[currency]
+    return round(total, 2)
+
+
+def _render_inputs(me, display_ccy):
+    pref_key = f"simulation_{display_ccy}"
+    saved = load_pref(pref_key) or {}
+    defaults = deepcopy(_DEFAULTS)
+    defaults.update(saved)
+    key_prefix = f"sim_{me}_{display_ccy}_"
+
+    def widget_key(field):
+        key = key_prefix + field
+        if key not in st.session_state:
+            st.session_state[key] = defaults[field]
+        return key
+
+    start_key = key_prefix + "start"
+    if start_key not in st.session_state:
+        start = saved.get("start")
+        if start is None:
+            start = _current_value(display_ccy)
+            if start is None:
+                st.session_state[key_prefix + "unavailable"] = True
+        st.session_state[start_key] = start if start is not None else 0.0
+
+    def use_current():
+        current = _current_value(display_ccy)
+        if current is None:
+            st.session_state[key_prefix + "unavailable"] = True
+        else:
+            st.session_state[start_key] = current
+
+    with st.form(key_prefix + "form"):
+        left, right = st.columns(2)
+        left.number_input(t("sim.start", ccy=display_ccy), min_value=0.0, step=100.0,
+                          format="%.2f", key=start_key)
+        right.number_input(t("sim.monthly", ccy=display_ccy), min_value=0.0, step=100.0,
+                           format="%.2f", key=widget_key("monthly"))
+        left.number_input(t("sim.contrib_years"), min_value=0, max_value=100, key=widget_key("contrib_years"))
+        right.number_input(t("sim.wait_years"), min_value=0, max_value=100, key=widget_key("wait_years"))
+        for column, field in zip((*st.columns(2), *st.columns(2)), ("low", "realistic", "high", "custom")):
+            column.number_input(t(f"sim.{field}"), min_value=-100.0, max_value=100.0,
+                                value=None, step=0.1, format="%.2f", key=widget_key(field))
+        st.number_input(t("sim.inflation"), min_value=-99.0, max_value=100.0,
+                        step=0.1, format="%.2f", key=widget_key("inflation"))
+        st.checkbox(t("sim.indexed"), key=widget_key("indexed"))
+        apply_col, current_col = st.columns(2)
+        applied = apply_col.form_submit_button(t("sim.calculate"), type="primary")
+        reset = current_col.form_submit_button(t("sim.current"), on_click=use_current)
+    unavailable = st.session_state.pop(key_prefix + "unavailable", False)
+    if unavailable:
+        st.info(t("sim.unavailable"))
+    values = {field: st.session_state[widget_key(field)] for field in _DEFAULTS}
+    for field, default in _DEFAULTS.items():
+        if values[field] is None:
+            values[field] = default
+    values["start"] = st.session_state[start_key] or 0.0
+    if applied or (reset and not unavailable):
+        save_pref(pref_key, values)
+    return values
+
+
+def _render_results(values, display_ccy):
+    def money(amount, decimals=2):
+        return _fmt(amount, display_ccy, decimals=decimals, private=True)
+
+    contrib_years = values["contrib_years"]
+    wait_years = values["wait_years"]
+    total_years = contrib_years + wait_years
+    rows = []
+    fig = go.Figure()
+    for field, color in zip(("low", "realistic", "high", "custom"), _COLORS):
+        rate = values[field]
+        if rate is None:
+            continue
+        rate_label = f"{rate:g}%"
+        label = t(f"sim.{field}_label", rate=rate_label)
+        result = project(values["start"], values["monthly"], contrib_years, wait_years, rate / 100,
+                         values["inflation"] / 100, values["indexed"])
+        rows.append({
+            "scenario": label,
+            "contribution_end": money(result.contribution_end),
+            "final": money(result.final),
+            "contributed": money(result.contributed),
+            "multiple": "—" if result.multiple is None else f"{result.multiple:.2f}×",
+            "real_final": money(result.real_final),
+        })
+        if field == "realistic":
+            st.write(t("sim.summary", paid=money(result.contributed, 0), final=money(result.final, 0),
+                       real=money(result.real_final, 0)))
+        fig.add_trace(go.Scatter(
+            x=list(range(total_years + 1)), y=result.yearly_values, mode="lines+markers",
+            name=label, line=dict(color=color), hovertemplate="%{y:,.2f} " + display_ccy,
+        ))
+
+    columns = {
+        field: st.column_config.TextColumn(t(f"sim.{field}"), help=t(f"sim.{field}_help"))
+        for field in _RESULT_COLUMNS
+    }
+    st.dataframe(rows, column_config=columns, column_order=_RESULT_COLUMNS, hide_index=True, width="stretch")
+    st.caption(t("sim.calculation_help"))
+
+    fig.add_vline(x=contrib_years, line_dash="dot", annotation_text=t("sim.stop"),
+                  annotation_position="top left" if contrib_years else "top right")
+    fig.add_vline(x=total_years, line_dash="dash", annotation_text=t("sim.finish"),
+                  annotation_position="bottom left" if total_years else "bottom right")
+    fig.update_layout(
+        hovermode="x unified", height=340, margin=dict(l=10, r=10, t=15, b=10),
+        legend=dict(orientation="h", yanchor="bottom", y=1.05, x=0),
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        xaxis=dict(title=t("sim.elapsed_years"), dtick=max(1, total_years // 10)),
+        yaxis=dict(title=display_ccy, tickformat=",.0f"),
+    )
+    mobile.plotly_chart(fig, width="stretch", key="simulation_chart")
+
+
+def render_simulation(me, display_ccy):
+    back, language, amounts = st.columns([3, 1, 2])
+    if back.button(t("dv.back"), key="simulation_back"):
+        st.session_state.pop("_page", None)
+        st.query_params.pop("page", None)
+        st.session_state["scroll_to_top_main"] = True
+        st.rerun()
+    with language:
+        lang_button("simulation_lang")
+    with amounts:
+        privacy.toggle_button("simulation_privacy")
+    st.title(t("sim.title"))
+    if privacy.hidden():
+        st.caption(t("sim.hidden"))
+        return
+    _render_results(_render_inputs(me, display_ccy), display_ccy)

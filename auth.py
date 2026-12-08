@@ -826,6 +826,9 @@ def user_menu(me):
                 st.query_params["page"] = "settings"
                 st.session_state["_page"] = "settings"
                 st.rerun()
+            if _item(t("sim.title"), "menu_simulation"):
+                from navigation import open_projection
+                open_projection()
             if _item(t("mob.full") if _compact else t("mob.compact"), "menu_view"):
                 mobile.set_mode("full" if _compact else "compact")
                 st.rerun()

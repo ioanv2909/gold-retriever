@@ -156,3 +156,15 @@ def annual_returns_from_records(records, *, benchmark_prices=(), all_world_price
             "all_world": all_world.get(year),
         })
     return rows
+
+
+def annual_return_series(rows):
+    """Return chronological chart points for each annual return series."""
+    series = {key: {} for key in ("twr", "xirr", "sp500", "all_world")}
+    for row in sorted(rows, key=lambda row: row["year"]):
+        if row["twr"] is None and row["xirr"] is None:
+            continue
+        for key, points in series.items():
+            if row[key] is not None:
+                points[row["year"]] = row[key]
+    return series

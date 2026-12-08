@@ -78,13 +78,25 @@ def sync_table_selection():
         st.session_state["scroll_to_top_detail"] = True
 
 
+def open_projection():
+    st.query_params["page"] = "simulare"
+    st.session_state["_page"] = "simulare"
+    st.rerun()
+
+
 def sync_page_and_url():
-    """?page=settings si ?detail= raman in acord cu starea sesiunii (refresh-ul pastreaza pagina)."""
-    # ?page=settings e sursa de adevar, ca refresh-ul sa ramana pe Setari
-    if st.query_params.get("page") == "settings":
-        st.session_state["_page"] = "settings"
-    elif st.session_state.get("_page") == "settings":
+    """Sincronizează paginile dedicate și poziția deschisă cu URL-ul."""
+    page = st.query_params.get("page")
+    if page in ("settings", "simulare"):
+        st.session_state["_page"] = page
+    elif st.session_state.get("_page") in ("settings", "simulare"):
         st.session_state.pop("_page", None)
+
+    if page == "simulare":
+        for key in ("selected_ticker", "selected_row", "_url_ticker"):
+            st.session_state.pop(key, None)
+        st.query_params.pop("detail", None)
+        return
 
     _url_detail = st.query_params.get("detail")
     _sel = st.session_state.get("selected_ticker")

@@ -1,7 +1,7 @@
 import unittest
 from datetime import date
 
-from annual_returns import annual_returns, history_records
+from annual_returns import annual_return_series, annual_returns, history_records
 
 
 def point(ts, value, cost):
@@ -13,6 +13,20 @@ def point(ts, value, cost):
 
 
 class AnnualReturnsTests(unittest.TestCase):
+    def test_chart_series_keep_available_values_in_year_order(self):
+        series = annual_return_series([
+            {"year": 2025, "twr": -0.10, "xirr": None, "sp500": None, "all_world": 0.05},
+            {"year": 2023, "twr": None, "xirr": None, "sp500": 0.10, "all_world": 0.08},
+            {"year": 2024, "twr": 0.0, "xirr": 0.05, "sp500": 0.20, "all_world": None},
+        ])
+        self.assertEqual(series, {
+            "twr": {2024: 0.0, 2025: -0.10},
+            "xirr": {2024: 0.05},
+            "sp500": {2024: 0.20},
+            "all_world": {2025: 0.05},
+        })
+        self.assertEqual(list(series["twr"]), [2024, 2025])
+
     def calculate(self, points, **kwargs):
         return annual_returns(points, ["Trading 212"], "EUR", **kwargs)
 

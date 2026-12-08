@@ -9,7 +9,7 @@ import notice
 
 import mobile
 import privacy
-from annual_returns import annual_returns_from_records
+from annual_returns import annual_return_series, annual_returns_from_records
 from history_multi import multi_history_records, to_local
 from core import load_portfolio_history
 from i18n import t, x as _tx
@@ -27,7 +27,10 @@ _HIST_NEAR_COMPACT = {"3H": "1D", "6M": "3M", "3Y": "1Y", "5Y": "Max"}
 LINES = ("value", "sp500", "ftse_all_world", "invested")
 # la fiecare deschidere a aplicatiei graficul porneste cu valoarea actuala si suma investita
 DEFAULT_LINES = ("value", "invested")
-_LINE_COLORS = {"value": "#4da3ff", "sp500": "#1baf7a", "ftse_all_world": "#b78cff", "invested": "#ff9f43"}
+_LINE_COLORS = {
+    "value": "#4da3ff", "sp500": "#1baf7a", "ftse_all_world": "#b78cff", "invested": "#ff9f43",
+    "twr": "#28bfd2", "xirr": "#e76ca9",
+}
 _BENCHMARKS = {
     "sp500": (benchmark.SYMBOL, "USD"),
     "ftse_all_world": ("VWCE.DE", "EUR"),
@@ -139,8 +142,18 @@ def profit_sparkline(x, y, ccy):
     return fig
 
 
+def _line_picker(label, options, defaults, key, format_func):
+    if key not in st.session_state:
+        st.session_state[key] = list(defaults)
+    return st.pills(label, options, selection_mode="multi", key=key,
+                    format_func=format_func, label_visibility="collapsed")
+
+
 def _render_annual_returns(records, display_ccy):
     st.subheader(t("annual.title"))
+    if st.button(t("sim.from_history"), key="open_simulation"):
+        from navigation import open_projection
+        open_projection()
     if not records:
         st.caption(t("annual.no_data"))
         return
@@ -154,8 +167,8 @@ def _render_annual_returns(records, display_ccy):
         records, benchmark_prices=closes("sp500"), all_world_prices=closes("ftse_all_world"),
     )
     series = (
-        ("twr", "annual.twr", "annual.twr_help", "value"),
-        ("xirr", "annual.xirr", "annual.xirr_help", "invested"),
+        ("twr", "annual.twr", "annual.twr_help", "twr"),
+        ("xirr", "annual.xirr", "annual.xirr_help", "xirr"),
         ("sp500", "hist.line.sp500", "annual.benchmark_help", "sp500"),
         ("all_world", "hist.line.ftse_all_world", "annual.benchmark_help", "ftse_all_world"),
     )
@@ -183,24 +196,32 @@ def _render_annual_returns(records, display_ccy):
     st.dataframe(pd.DataFrame(table), column_config=columns, hide_index=True, width="stretch")
     st.caption(t("annual.help"))
 
-    chart_rows = [row for row in rows if row["twr"] is not None and row["xirr"] is not None]
-    if not chart_rows:
-        return
+    chart_series = annual_return_series(rows)
+    labels = {key: t(label) for key, label, _, _ in series}
+    options = tuple(labels)
+    selected = _line_picker(t("annual.lines"), options, options, "annual_lines", labels.__getitem__)
     fig = go.Figure()
-    for key, label, _, color in series:
-        fig.add_trace(go.Bar(
-            x=[str(row["year"]) for row in chart_rows],
-            y=[row[key] for row in chart_rows],
-            name=t(label), marker_color=_LINE_COLORS[color], hovertemplate="%{y:+.1%}",
+    for key, _, _, color in series:
+        points = chart_series[key]
+        if key not in (selected or []) or not points:
+            continue
+        fig.add_trace(go.Scatter(
+            x=list(points), y=list(points.values()), name=labels[key], mode="lines+markers",
+            line=dict(color=_LINE_COLORS[color], width=2.5), hovertemplate="%{y:+.1%}",
         ))
+    if not fig.data:
+        return
+
     fig.update_layout(
-        barmode="group", hovermode="x unified", height=300,
+        hovermode="x unified", height=300,
         margin=dict(l=10, r=10, t=10, b=10),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, itemclick=False,
+                    itemdoubleclick=False),
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
     )
-    fig.update_xaxes(type="category")
-    fig.update_yaxes(tickformat=".0%")
+    fig.update_xaxes(tickvals=sorted({year for trace in fig.data for year in trace.x}), hoverformat="d")
+    fig.update_yaxes(tickformat=".0%", rangemode="tozero")
+    fig.add_hline(y=0, line_color="#888", line_width=1, layer="below")
     mobile.plotly_chart(fig, width="stretch", key="annual_returns_chart")
 
 
@@ -267,8 +288,6 @@ def _render_history_chart(portfolio_history, display_ccy, native, compact, right
         _sel = history_df[history_df["x"] >= _start]
         history_df = _sel if len(_sel) >= 2 else history_df.tail(2)
     history_df = history_df.copy()
-    if "hist_lines" not in st.session_state:
-        st.session_state["hist_lines"] = list(DEFAULT_LINES)
     _nowl = pd.Timestamp(datetime.now())
     _first_local = pd.Timestamp(_first_all)
     if range_choice == "YTD":
@@ -298,8 +317,7 @@ def _render_history_chart(portfolio_history, display_ccy, native, compact, right
             st.caption(t("hist.incomplete", d=f"{_first_local:%d.%m.%Y %H:%M}"))
         right_extra()
     with _hc_left:
-        _lines = st.pills(t("hist.lines"), LINES, selection_mode="multi", key="hist_lines",
-                          format_func=_line_label, label_visibility="collapsed")
+        _lines = _line_picker(t("hist.lines"), LINES, DEFAULT_LINES, "hist_lines", _line_label)
     _plot_df = history_df
     if _start is not None and not compact and not mobile.compact():
         import chart_window
