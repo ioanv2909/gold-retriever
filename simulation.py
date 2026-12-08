@@ -21,7 +21,7 @@ def project(start, monthly, contrib_years, wait_years, annual_return, inflation=
             index_withdrawals=True):
     """Rates are decimals. The nominal annual return is divided by 12.
 
-    Yearly values include year zero. Indexed deposits rise at the start of
+    Yearly values cover all phases, including year zero. Indexed deposits rise at the start of
     each contribution year after the first. Retirement values include the
     opening balance, then each year-end balance. Depletion uses retirement
     years numbered from one, including a withdrawal that exactly empties the account.
@@ -54,13 +54,12 @@ def project(start, monthly, contrib_years, wait_years, annual_return, inflation=
         for _ in range(12):
             balance += balance * monthly_rate
         withdrawal_values.append(balance)
-        annual_values.append(balance)
 
     return Projection(
         contribution_end, balance, contributed,
         balance / contributed if contributed else None,
         balance / (1 + inflation) ** (total_years + withdrawal_years),
-        tuple(annual_values),
+        tuple(annual_values) + tuple(withdrawal_values[1:]),
         tuple(withdrawal_values),
         depletion_year,
     )

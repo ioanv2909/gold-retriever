@@ -80,6 +80,17 @@ class ProjectionTests(unittest.TestCase):
                 self.assertEqual(result.withdrawal_values[expected_year:], (0,) * (5 - expected_year))
                 self.assertEqual(result.final, 0)
 
+    def test_chart_series_continues_through_withdrawals_without_repeating_opening(self):
+        args = (100, 10, 1, 2, 0)
+        before_retirement = project(*args)
+        result = project(*args, annual_withdrawal=100, withdrawal_years=4, index_withdrawals=False)
+
+        retirement_start = 3
+        self.assertEqual(len(result.yearly_values), retirement_start + 4 + 1)
+        self.assertEqual(result.yearly_values[:retirement_start + 1], before_retirement.yearly_values)
+        self.assertEqual(result.yearly_values[retirement_start:], (220, 120, 20, 0, 0))
+        self.assertEqual(result.yearly_values[retirement_start + result.depletion_year], 0)
+
     def test_zero_withdrawals_are_equivalent_to_extra_waiting(self):
         previous = project(1500, 200, 2, 7, 0.07)
         result = project(1500, 200, 2, 3, 0.07, annual_withdrawal=0, withdrawal_years=4)

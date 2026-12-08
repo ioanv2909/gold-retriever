@@ -22,6 +22,8 @@ _T = {
     "sim.realistic_label": {"RO": "{rate} · Realist", "EN": "{rate} · Base case"},
     "sim.high_label": {"RO": "{rate} · Optimist", "EN": "{rate} · Optimistic"},
     "sim.custom_label": {"RO": "{rate} · Propriu", "EN": "{rate} · Custom"},
+    "sim.custom_chart_label": {"RO": "Propriu", "EN": "Custom"},
+    "sim.chart_scenarios": {"RO": "Scenarii afișate pe grafic", "EN": "Scenarios shown on the chart"},
     "sim.inflation": {"RO": "Inflație anuală (%)", "EN": "Annual inflation (%)"},
     "sim.indexed": {"RO": "Crește contribuția cu inflația", "EN": "Increase contributions with inflation"},
     "sim.current": {"RO": "Folosește suma mea actuală", "EN": "Use my current balance"},

@@ -1,3 +1,7 @@
+## 0.4.116 — 2026-12-08
+
+- Projection charts show yearly balances through retirement, including the year a scenario runs out of money. Each scenario has its own visibility checkbox, saved per user. The comparison table keeps all calculated scenarios.
+
 ## 0.4.115 — 2026-12-08
 
 - Projection can include retirement withdrawals after the waiting period, with an editable annual amount, duration, and optional inflation indexing. The chart marks when withdrawals begin, and each scenario shows its final balance and the year funds run out, if applicable. An automatic first withdrawal uses 4% of the realistic scenario's opening retirement balance.
