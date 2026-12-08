@@ -1,5 +1,6 @@
 """Pagina de simulare a portofoliului."""
 from copy import deepcopy
+from datetime import datetime
 
 import plotly.graph_objects as go
 import streamlit as st
@@ -12,6 +13,7 @@ from history_multi import current_portfolio_entries
 from holdings_ui import _fmt
 from i18n import lang, lang_button, t
 from lang_prefs import load_pref, save_pref
+from market_hours import local_zone
 from simulation import annual_percent_from_monthly, monthly_withdrawal_from_percent, project, solve_withdrawal
 from t212_api import fetch_account_currency, fetch_fx_rate
 
@@ -266,8 +268,10 @@ def _render_results(me, values, display_ccy):
 
     rows = []
     fig = go.Figure()
-    years = list(range(total_years + 1))
-    hovertemplate = "%{y:,.2f} " + display_ccy
+    start_year = datetime.now(local_zone()).year
+    final_year = start_year + total_years
+    years = list(range(start_year, final_year + 1))
+    hovertemplate = "%{x}: %{y:,.0f} " + display_ccy
     for field, label in labels.items():
         rate = values[field]
         result = project(*args, rate / 100, inflation, values["indexed"],
@@ -322,20 +326,23 @@ def _render_results(me, values, display_ccy):
 
     if not fig.data:
         return
-    if contrib_years:
-        fig.add_vline(x=contrib_years, line_dash="dot", annotation_text=t("sim.stop"),
-                      annotation_position="top left")
+    stop_year = start_year + contrib_years
+    fig.add_vline(x=stop_year, line_dash="dot", annotation_text=t("sim.stop", year=stop_year),
+                  annotation_position="top left" if contrib_years else "top right")
     if withdrawal_years:
-        fig.add_vline(x=retirement_start, line_dash="dashdot", annotation_text=t("sim.withdrawal_start"),
+        withdrawal_year = start_year + retirement_start
+        fig.add_vline(x=withdrawal_year, line_dash="dashdot",
+                      annotation_text=t("sim.withdrawal_start", year=withdrawal_year),
                       annotation_position="bottom right")
-    fig.add_vline(x=total_years, line_dash="dash", annotation_text=t("sim.finish"),
+    fig.add_vline(x=final_year, line_dash="dash", annotation_text=t("sim.finish", year=final_year),
                   annotation_position="bottom left" if total_years else "bottom right")
     fig.update_layout(
         hovermode="x unified", height=340, margin=dict(l=10, r=10, t=15, b=10),
         legend=dict(orientation="h", yanchor="bottom", y=1.05, x=0, itemclick=False,
                     itemdoubleclick=False),
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-        xaxis=dict(title=t("sim.elapsed_years"), dtick=max(1, total_years // 10)),
+        xaxis=dict(title=t("sim.year"), tick0=start_year, dtick=max(1, total_years // 10),
+                   tickformat="d"),
         yaxis=dict(title=display_ccy, tickformat=",.0f"),
     )
     mobile.plotly_chart(fig, width="stretch", key="simulation_chart")

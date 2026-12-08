@@ -1,3 +1,7 @@
+## 0.4.121 — 2026-12-08
+
+- The simulation chart uses calendar years and labels the exact years when contributions stop, withdrawals begin, and the projection ends. Hovering shows each visible scenario's remaining balance and the contributed amount for the selected year.
+
 ## 0.4.120 — 2026-12-08
 
 - The retirement withdrawal mode is saved per user and display currency. Choose a fixed amount or calculate the withdrawal that leaves zero or inflation-adjusted contributions at the end of the realistic scenario. Calculated modes show the monthly amount and annual percentage and compare all scenarios using the same withdrawal.
